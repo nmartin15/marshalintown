@@ -1,0 +1,14 @@
+{
+  "name": "@marshal/analyze",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@marshal/records": "workspace:*"
+  }
+}
