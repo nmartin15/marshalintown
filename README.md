@@ -15,8 +15,11 @@ The archive format, the commands that change it, and the first analyzers:
 - Washington charity care screening
 - a No Surprises Act screening
 - an itemized-bill letter and a charity-care application request
+- a letter that names a specific charge, and a call card with the same facts
 
-The fee file shipped with the demo is sample data. It is not a CMS Medicare fee schedule. The report says so. Photo and PDF reading through a model is not connected yet. You can paste a simple text bill, or open the sample case.
+The patient path, including how long each step takes without Marshal and with it, is [docs/hospital-bill-flow.md](docs/hospital-bill-flow.md).
+
+The fee file shipped with the demo is sample data. It is not a CMS Medicare fee schedule. The phone screen says so. A photo is saved on the device. Reading charges off that photo is not connected yet. The sample bill shows a finished check.
 
 ## Develop
 
@@ -28,7 +31,7 @@ pnpm test
 pnpm web
 ```
 
-The web app opens a sample bill and can also take household facts plus a pasted bill. Download saves the archive. A passphrase encrypts that download.
+`pnpm web` opens the phone screen. Take a photo, or open the sample bill. The photo stays in this browser. A model that reads the picture is not connected yet.
 
 ## Sample bill text
 

@@ -95,6 +95,7 @@ function input(options: {
       coverage: "fully_insured",
     },
     documents: [],
+    pages: [],
     lines: [],
     extractions: [
       {

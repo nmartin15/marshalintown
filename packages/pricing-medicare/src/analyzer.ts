@@ -1,4 +1,4 @@
-import { formatCents, type Analyzer, type Benchmark, type Finding } from "@marshal/records";
+import { fieldConfidence, formatCents, type Analyzer, type Benchmark, type Finding } from "@marshal/records";
 import { CMS_PUBLISHER, lookupRate, WIDE_GAP_RATIO, type FeeSchedule, type FeeSetting } from "./schedule.js";
 
 export function medicareAnalyzer(schedule: FeeSchedule): Analyzer {
@@ -19,6 +19,18 @@ export function medicareAnalyzer(schedule: FeeSchedule): Analyzer {
             status: "not_applicable",
             matchQuality: "none",
             limitations: ["This line has no printed code, so it was not compared."],
+            source: schedule.citation,
+          });
+          continue;
+        }
+        if (fieldConfidence(line, "billedCents") === "low" || fieldConfidence(line, "code") === "low") {
+          benchmarks.push({
+            lineId: line.id,
+            status: "not_applicable",
+            schedule: "medicare_pfs",
+            year,
+            matchQuality: "none",
+            limitations: ["A number or a code on this line was hard to read, so it was not compared."],
             source: schedule.citation,
           });
           continue;
@@ -72,7 +84,7 @@ export function medicareAnalyzer(schedule: FeeSchedule): Analyzer {
             category: "above_medicare_baseline",
             lineIds: [line.id],
             title: `This charge is ${ratio} times ${rateName}.`,
-            explanation: `The bill asks for ${formatCents(line.billedCents)}. ${sentenceCase(rateName)} lists ${formatCents(match.amountCents)} for code ${line.code.value} in ${match.locality}. Hospital list prices are often far above a public rate. This gap is not, by itself, proof of a billing error. Ask the provider for the contracted rate or the discount.`,
+            explanation: `The bill asks for ${formatCents(line.billedCents)}. ${sentenceCase(rateName)} lists ${formatCents(match.amountCents)} for code ${line.code.value} in your area. Hospital list prices are often far above a public rate. This gap is not, by itself, proof of a billing error. Ask the provider for the contracted rate or the discount.`,
             confidence: "medium",
             confidenceReason: "The code, year, ZIP, and care setting matched a row in the loaded file. The file may not be your insurer's contract.",
             evidence: [

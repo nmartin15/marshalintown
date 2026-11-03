@@ -1,6 +1,8 @@
+export type { ArchiveBundle } from "./bundle.js";
 export { Library, ArchiveError, importLibrary } from "./library.js";
 export type { LibraryOptions } from "./library.js";
 export { addDays, daysBetween, formatCents, isCents } from "./money.js";
+export { fieldConfidence } from "./reads.js";
 export { MemoryStore } from "./memory-store.js";
 export { deriveStatus, latestAssertion, resolveLines } from "./project.js";
 export { SCHEMA_VERSION } from "./types.js";
@@ -32,7 +34,12 @@ export type {
   DocumentKind,
   DocumentRecord,
   Episode,
+  ExtractionReader,
   ExtractionRecord,
+  FieldRead,
+  HeaderField,
+  HeaderRead,
+  NormalizedBox,
   FacilityKind,
   Finding,
   HouseholdProfile,
@@ -42,6 +49,10 @@ export type {
   LineItem,
   Manifest,
   NetworkStatus,
+  OcrToken,
+  PageRecord,
+  PageRole,
+  ReadField,
   Protection,
   Provenance,
   ResolvedLine,

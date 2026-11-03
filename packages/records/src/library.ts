@@ -13,8 +13,11 @@ import {
   jobsPath,
   lineId,
   manifestPath,
+  pageBlobPath,
+  pageRecordPath,
   profilePath,
   runPath,
+  tokensPath,
 } from "./paths.js";
 import { deriveStatus, resolveLines } from "./project.js";
 import type { ArchiveStore } from "./store.js";
@@ -34,12 +37,17 @@ import type {
   DocumentKind,
   DocumentRecord,
   Episode,
+  ExtractionReader,
   ExtractionRecord,
+  HeaderRead,
   HouseholdProfile,
   Job,
   Json,
   LineDraft,
   Manifest,
+  OcrToken,
+  PageRecord,
+  PageRole,
   Totals,
 } from "./types.js";
 import { SCHEMA_VERSION } from "./types.js";
@@ -140,11 +148,65 @@ export class Library {
     return record;
   }
 
+  async addPage(input: {
+    caseId: string;
+    documentId: string;
+    filename: string;
+    mime: string;
+    bytes: Uint8Array;
+    role?: PageRole;
+    width?: number;
+    height?: number;
+  }): Promise<PageRecord> {
+    const document = await readJson<DocumentRecord>(this.store, documentPath(input.caseId, input.documentId));
+    if (!document) throw new ArchiveError("That document is not in this case.");
+    const stored = await this.storedPages(input.caseId, input.documentId);
+    if (stored.length === 0) {
+      await this.writePage(input.caseId, {
+        id: this.id(),
+        documentId: input.documentId,
+        index: 1,
+        role: "unknown",
+        mime: document.mime,
+        byteLength: document.byteLength,
+        sha256: document.sha256,
+        capturedAt: document.capturedAt,
+        blobPath: document.blobPath,
+      });
+    }
+    const pages = await this.storedPages(input.caseId, input.documentId);
+    const nextIndex = pages.reduce((highest, page) => Math.max(highest, page.index), 0) + 1;
+    const pageId = this.id();
+    const storedBlob = pageBlobPath(input.caseId, pageId);
+    await this.store.writeBytes(storedBlob, input.bytes);
+    const page: PageRecord = {
+      id: pageId,
+      documentId: input.documentId,
+      index: nextIndex,
+      role: input.role ?? "unknown",
+      mime: input.mime,
+      byteLength: input.bytes.byteLength,
+      sha256: await sha256Hex(input.bytes),
+      capturedAt: this.now(),
+      blobPath: storedBlob,
+      width: input.width,
+      height: input.height,
+    };
+    await this.writePage(input.caseId, page);
+    await this.touchCase(input.caseId);
+    await this.activity("addPage", input.caseId, [pageId]);
+    return page;
+  }
+
   async saveExtraction(input: {
     caseId: string;
     documentId: string;
     method: ExtractionRecord["method"];
     model?: string;
+    reader?: ExtractionReader;
+    header?: HeaderRead[];
+    warnings?: string[];
+    tokens?: OcrToken[];
     totals?: Totals;
     lines: LineDraft[];
   }): Promise<ExtractionRecord> {
@@ -152,12 +214,17 @@ export class Library {
     const document = await readJson<DocumentRecord>(this.store, documentPath(input.caseId, input.documentId));
     if (!document) throw new ArchiveError("That document is not in this case.");
     const extractionId = this.id();
+    const tokenFile = input.tokens && input.tokens.length > 0 ? tokensPath(input.caseId, extractionId) : undefined;
     const extraction: ExtractionRecord = {
       id: extractionId,
       documentId: input.documentId,
       createdAt: this.now(),
       method: input.method,
       model: input.model,
+      reader: input.reader,
+      header: input.header,
+      warnings: input.warnings,
+      tokensPath: tokenFile,
       totals: input.totals,
       lines: input.lines.map((line) => ({
         ...line,
@@ -166,11 +233,18 @@ export class Library {
         extractionId,
       })),
     };
+    if (tokenFile && input.tokens) await writeJson(this.store, tokenFile, input.tokens);
     await writeJson(this.store, extractionPath(input.caseId, extractionId), extraction);
     await this.addJob(input.caseId, { kind: "extract", status: "done", documentId: input.documentId });
     await this.touchCase(input.caseId);
     await this.activity("saveExtraction", input.caseId, [extractionId]);
     return extraction;
+  }
+
+  async readTokens(caseId: string, extractionId: string): Promise<OcrToken[]> {
+    const extraction = await readJson<ExtractionRecord>(this.store, extractionPath(caseId, extractionId));
+    if (!extraction?.tokensPath) return [];
+    return (await readJson<OcrToken[]>(this.store, extraction.tokensPath)) ?? [];
   }
 
   async correctLine(caseId: string, lineIdValue: string, field: CorrectionField, value: Json): Promise<Correction> {
@@ -269,6 +343,7 @@ export class Library {
   async project(caseId: string): Promise<CaseView> {
     const record = await this.requireCase(caseId);
     const documents = await this.readRecords<DocumentRecord>(`${casePrefix(caseId)}documents/`);
+    const pages = await this.pagesFor(caseId, documents);
     const extractions = await this.readRecords<ExtractionRecord>(`${casePrefix(caseId)}extractions/`);
     const corrections = await this.readList<Correction>(correctionsPath(caseId));
     const runs = (await this.readRecords<AnalysisRun>(`${casePrefix(caseId)}runs/`)).sort((left, right) =>
@@ -279,6 +354,7 @@ export class Library {
       episode: record.episode,
       profile: await this.getProfile(),
       documents,
+      pages,
       lines: resolveLines(extractions, corrections),
       extractions,
       assertions: await this.readList<Assertion>(assertionsPath(caseId)),
@@ -358,6 +434,39 @@ export class Library {
     }
     jobs.push({ ...job, id: this.id(), updatedAt: this.now() });
     await writeJson(this.store, jobsPath(caseId), jobs);
+  }
+
+  private async pagesFor(caseId: string, documents: DocumentRecord[]): Promise<PageRecord[]> {
+    const stored = await this.readRecords<PageRecord>(`${casePrefix(caseId)}pages/`);
+    const pages: PageRecord[] = [];
+    for (const document of documents) {
+      const own = stored.filter((page) => page.documentId === document.id).sort((left, right) => left.index - right.index);
+      if (own.length > 0) {
+        pages.push(...own);
+        continue;
+      }
+      pages.push({
+        id: `${document.id}:page1`,
+        documentId: document.id,
+        index: 1,
+        role: "unknown",
+        mime: document.mime,
+        byteLength: document.byteLength,
+        sha256: document.sha256,
+        capturedAt: document.capturedAt,
+        blobPath: document.blobPath,
+      });
+    }
+    return pages;
+  }
+
+  private async storedPages(caseId: string, documentId: string): Promise<PageRecord[]> {
+    const stored = await this.readRecords<PageRecord>(`${casePrefix(caseId)}pages/`);
+    return stored.filter((page) => page.documentId === documentId);
+  }
+
+  private async writePage(caseId: string, page: PageRecord): Promise<void> {
+    await writeJson(this.store, pageRecordPath(caseId, page.id), page);
   }
 
   private async readList<T>(path: string): Promise<T[]> {

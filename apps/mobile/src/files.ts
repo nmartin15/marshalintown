@@ -1,48 +1,45 @@
-type TextFile = { name: string; text: string };
-
-type FileInput = {
-  type: string;
-  accept: string;
-  files: { item(index: number): { name: string; text(): Promise<string> } | null } | null;
-  click(): void;
-  onchange: (() => void) | null;
+export type Photo = {
+  name: string;
+  mime: string;
+  bytes: Uint8Array;
+  previewUrl: string;
 };
 
-export function pickTextFile(): Promise<TextFile | undefined> {
-  const document = (globalThis as { document?: { createElement(tag: string): FileInput } }).document;
+export function takePhoto(): Promise<Photo | undefined> {
+  const document = (globalThis as { document?: Document }).document;
   if (!document) return Promise.resolve(undefined);
   return new Promise((resolve) => {
     const input = document.createElement("input");
     input.type = "file";
-    input.accept = ".txt,.json,text/plain,application/json";
+    input.accept = "image/*";
+    input.capture = "environment";
     input.onchange = () => {
-      const file = input.files?.item(0);
+      const file = input.files?.[0];
       if (!file) {
         resolve(undefined);
         return;
       }
-      void file.text().then((text) => resolve({ name: file.name, text }));
+      void file.arrayBuffer().then((buffer) => {
+        resolve({
+          name: file.name || "bill.jpg",
+          mime: file.type || "image/jpeg",
+          bytes: new Uint8Array(buffer),
+          previewUrl: URL.createObjectURL(file),
+        });
+      });
     };
     input.click();
   });
 }
 
 export function downloadText(filename: string, contents: string, type: string): void {
-  const document = (
-    globalThis as {
-      document?: {
-        createElement(tag: string): { href: string; download: string; click(): void };
-      };
-      URL?: { createObjectURL(blob: Blob): string; revokeObjectURL(url: string): void };
-    }
-  ).document;
-  const urlApi = (globalThis as { URL?: { createObjectURL(blob: Blob): string; revokeObjectURL(url: string): void } }).URL;
-  if (!document || !urlApi) return;
+  const document = (globalThis as { document?: Document }).document;
+  if (!document) return;
   const blob = new Blob([contents], { type });
-  const url = urlApi.createObjectURL(blob);
+  const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
   anchor.download = filename;
   anchor.click();
-  urlApi.revokeObjectURL(url);
+  URL.revokeObjectURL(url);
 }

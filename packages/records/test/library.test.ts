@@ -114,6 +114,74 @@ describe("archive", () => {
     expect(log).not.toContain("50000");
   });
 
+  it("keeps ordered pages and the raw number each charge was read from", async () => {
+    const archive = await library();
+    const { caseId, document } = await archive.addDocument({
+      kind: "itemized_bill",
+      filename: "page-1.jpg",
+      mime: "image/jpeg",
+      bytes: encoder.encode("summary-page"),
+    });
+    const first = await archive.project(caseId);
+    expect(first.pages.map((page) => page.index)).toEqual([1]);
+    expect(first.pages[0]?.blobPath).toBe(document.blobPath);
+
+    await archive.addPage({
+      caseId,
+      documentId: document.id,
+      filename: "page-2.jpg",
+      mime: "image/jpeg",
+      bytes: encoder.encode("itemized-page"),
+      role: "itemized",
+    });
+    const extraction = await archive.saveExtraction({
+      caseId,
+      documentId: document.id,
+      method: "vision",
+      reader: { vendor: "layout-ocr", model: "tables" },
+      header: [{ field: "totalBilled", raw: "$3,010.00", value: 301000, confidence: "high" }],
+      warnings: ["Page 2 has a tight money column."],
+      tokens: [
+        {
+          pageIndex: 2,
+          text: "1,250.00",
+          confidence: 0.42,
+          box: { pageIndex: 2, x: 0.7, y: 0.4, width: 0.12, height: 0.02 },
+        },
+      ],
+      lines: [
+        {
+          lineNumber: 1,
+          descriptionFromBill: "CT scan",
+          billedCents: 125000,
+          confidence: "medium",
+          reads: [
+            {
+              field: "billedCents",
+              raw: "1,250.00",
+              confidence: "low",
+              box: { pageIndex: 2, x: 0.7, y: 0.4, width: 0.12, height: 0.02 },
+            },
+          ],
+        },
+      ],
+    });
+
+    const view = await archive.project(caseId);
+    expect(view.pages.map((page) => page.index)).toEqual([1, 2]);
+    expect(view.pages[1]?.role).toBe("itemized");
+    const second = await archive.store.readBytes(view.pages[1]!.blobPath);
+    expect(new TextDecoder().decode(second)).toBe("itemized-page");
+    expect(view.lines[0]?.reads?.[0]?.raw).toBe("1,250.00");
+    expect(view.extractions[0]?.header?.[0]?.raw).toBe("$3,010.00");
+    expect(await archive.readTokens(caseId, extraction.id)).toHaveLength(1);
+
+    const log = new TextDecoder().decode(await archive.store.readBytes("activity.jsonl"));
+    expect(log).toContain("addPage");
+    expect(log).not.toContain("1,250.00");
+    expect(log).not.toContain("itemized-page");
+  });
+
   it("refuses a newer schema", async () => {
     const store = new MemoryStore();
     await store.writeBytes(

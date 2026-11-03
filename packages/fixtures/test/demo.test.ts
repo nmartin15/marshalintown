@@ -1,4 +1,4 @@
-import { BANNED_REPORT_PATTERN, renderReport } from "@marshal/analyze";
+import { BANNED_REPORT_PATTERN, callCard, disputeProviderLetter, renderReport } from "@marshal/analyze";
 import { loadDemoLibrary } from "../src/index.js";
 
 it("keeps the sample bill's error dollars separate from the benchmark gap", async () => {
@@ -17,4 +17,16 @@ it("keeps the sample bill's error dollars separate from the benchmark gap", asyn
   expect(report).not.toMatch(BANNED_REPORT_PATTERN);
   expect(report).toContain("Marshal sample fee schedule");
   expect(report).not.toContain("Medicare lists");
+  expect(report).toContain("A letter is ready for you to review.");
+
+  const letter = disputeProviderLetter(view, "2026-04-02").body ?? "";
+  const card = callCard(view, "2026-04-02").body ?? "";
+  expect(letter).toContain("71046");
+  expect(letter).toContain("remove the extra $80.00");
+  expect(letter).toContain("70450");
+  expect(letter).toContain("not, by itself, proof of a billing error");
+  expect(letter).not.toContain("Medicare");
+  expect(letter).not.toMatch(BANNED_REPORT_PATTERN);
+  expect(card).toContain("You decide what to say");
+  expect(card).not.toContain("54,100");
 });

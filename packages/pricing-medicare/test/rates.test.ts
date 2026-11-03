@@ -38,6 +38,18 @@ it("does not flag a three-times local gap", () => {
   expect(run.benchmarks[0]?.billedToMedicare).toBe(3);
 });
 
+it("does not flag a wide gap when the billed amount was hard to read", () => {
+  const view = bill(240_000, "98101");
+  view.lines[0] = {
+    ...view.lines[0]!,
+    reads: [{ field: "billedCents", raw: "2,4O0.00", confidence: "low" }],
+  };
+  const run = runAnalyzers(view, [medicareAnalyzer(schedule)], "2026-04-02");
+  expect(run.findings.map((finding) => finding.category)).not.toContain("above_medicare_baseline");
+  expect(run.summary.possibleErrorCents).toBe(0);
+  expect(run.benchmarks[0]?.limitations.join(" ")).toContain("hard to read");
+});
+
 it("shows a national rate without a wide-gap flag when the ZIP is missing", () => {
   const run = runAnalyzers(bill(240_000), [medicareAnalyzer(schedule)], "2026-04-02");
   expect(run.benchmarks[0]?.matchQuality).toBe("national_unadjusted");
@@ -63,6 +75,7 @@ function bill(billedCents: number, zip?: string): CaseView {
     episode: { serviceStart: "2026-03-02", facilityKind: "hospital", zip },
     profile: { coverage: "unknown" },
     documents: [],
+    pages: [],
     lines: [line],
     extractions: [],
     assertions: [],

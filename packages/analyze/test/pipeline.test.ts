@@ -1,6 +1,15 @@
-import { Library, MemoryStore, type CaseView, type ResolvedLine } from "@marshal/records";
+import { Library, MemoryStore, type AnalysisRun, type CaseView, type Finding, type ResolvedLine } from "@marshal/records";
 import { confidenceAnalyzer, duplicateAnalyzer, itemizedBillAnalyzer, mathAnalyzer } from "../src/checks.js";
-import { BANNED_REPORT_PATTERN, charityCareLetter, itemizedBillLetter, parseBillText, renderReport, runAnalyzers } from "../src/index.js";
+import {
+  BANNED_REPORT_PATTERN,
+  callCard,
+  charityCareLetter,
+  disputeProviderLetter,
+  itemizedBillLetter,
+  parseBillText,
+  renderReport,
+  runAnalyzers,
+} from "../src/index.js";
 
 const analyzers = [itemizedBillAnalyzer(), confidenceAnalyzer(), duplicateAnalyzer(), mathAnalyzer()];
 
@@ -124,6 +133,99 @@ it("blocks a letter when the provider name is missing", () => {
   expect(itemizedBillLetter(base(), "2026-04-02").missingFacts).toContain("provider name");
 });
 
+it("names the repeated line and the extra dollars in the dispute letter", () => {
+  const view = billed({
+    lines: [
+      resolved({ id: "a", lineNumber: 2, billedCents: 8_000 }),
+      resolved({ id: "b", lineNumber: 3, billedCents: 8_000 }),
+    ],
+    findings: [
+      {
+        id: "duplicate-a-b",
+        severity: "likely_error",
+        category: "duplicate",
+        lineIds: ["a", "b"],
+        title: "Code 71046 appears more than once on the same day.",
+        explanation: "The same code was billed twice.",
+        confidence: "high",
+        confidenceReason: "The code and date match.",
+        evidence: [],
+        possibleErrorCents: 8_000,
+        supportsActions: ["dispute_provider_bill"],
+        sources: [],
+      },
+    ],
+  });
+  const letter = disputeProviderLetter(view, "2026-04-02");
+  const card = callCard(view, "2026-04-02");
+  expect(letter.body).toContain("code 71046");
+  expect(letter.body).toContain("Line 2");
+  expect(letter.body).toContain("Line 3");
+  expect(letter.body).toContain("$80.00");
+  expect(letter.body).toContain("remove the extra $80.00");
+  expect(letter.body).not.toMatch(BANNED_REPORT_PATTERN);
+  expect(card.body).toContain("71046");
+  expect(card.body).toContain("You decide what to say");
+  expect(card.body).not.toMatch(BANNED_REPORT_PATTERN);
+});
+
+it("does not ask to remove a charge when the duplicate read was uncertain", () => {
+  const view = billed({
+    lines: [resolved({ id: "a", lineNumber: 2 }), resolved({ id: "b", lineNumber: 3 })],
+    findings: [
+      {
+        id: "duplicate-a-b",
+        severity: "review",
+        category: "duplicate",
+        lineIds: ["a", "b"],
+        title: "Code 71046 appears more than once on the same day.",
+        explanation: "One read was uncertain.",
+        confidence: "low",
+        confidenceReason: "One line was hard to read.",
+        evidence: [],
+        supportsActions: ["dispute_provider_bill"],
+        sources: [],
+      },
+    ],
+  });
+  const letter = disputeProviderLetter(view, "2026-04-02").body ?? "";
+  expect(letter).toContain("not asking you to remove");
+  expect(letter).not.toContain("remove the extra");
+});
+
+it("asks about a wide gap without calling it Medicare or a refund", () => {
+  const view = billed({
+    lines: [resolved({ id: "a", lineNumber: 4, code: { system: "CPT", value: "70450", modifiers: [] }, billedCents: 240_000 })],
+    findings: [
+      {
+        id: "wide-gap-a",
+        severity: "review",
+        category: "above_medicare_baseline",
+        lineIds: ["a"],
+        title: "This charge is 12 times the loaded benchmark.",
+        explanation:
+          "The bill asks for $2,400.00. The loaded benchmark lists $200.00 for code 70450 in your area. This gap is not, by itself, proof of a billing error. Ask the provider for the contracted rate or the discount.",
+        confidence: "medium",
+        confidenceReason: "The file may not be your insurer's contract.",
+        evidence: [],
+        supportsActions: ["dispute_provider_bill"],
+        sources: [],
+      },
+    ],
+  });
+  const letter = disputeProviderLetter(view, "2026-04-02").body ?? "";
+  expect(letter).toContain("70450");
+  expect(letter).toContain("not, by itself, proof of a billing error");
+  expect(letter).not.toContain("Medicare");
+  expect(letter).not.toMatch(BANNED_REPORT_PATTERN);
+});
+
+it("writes no dispute letter when the checks have nothing to ask", () => {
+  const draft = disputeProviderLetter(base({ episode: { providerName: "Northwater Hospital" } }), "2026-04-02");
+  expect(draft.body).toBeUndefined();
+  expect(draft.missingFacts).toContain("a charge these checks can ask about");
+});
+
 function lineDraft(lineNumber: number, billedCents: number) {
   return {
     lineNumber,
@@ -142,6 +244,7 @@ function base(overrides: Partial<CaseView> = {}): CaseView {
     episode: {},
     profile: { coverage: "unknown" },
     documents: [],
+    pages: [],
     lines: [],
     extractions: [],
     assertions: [],
@@ -152,6 +255,26 @@ function base(overrides: Partial<CaseView> = {}): CaseView {
     status: "ready_to_analyze",
     ...overrides,
   };
+}
+
+function billed(options: { lines: ResolvedLine[]; findings: Finding[] }): CaseView {
+  const run: AnalysisRun = {
+    id: "run",
+    caseId: "case",
+    createdAt: "2026-04-02",
+    analyzerVersions: [],
+    findings: options.findings,
+    benchmarks: [],
+    protections: [],
+    deadlines: [],
+    blocked: [],
+    summary: { possibleErrorCents: 0 },
+  };
+  return base({
+    episode: { providerName: "Northwater Hospital", serviceStart: "2026-03-02", accountRef: "A-100" },
+    lines: options.lines,
+    runs: [run],
+  });
 }
 
 function resolved(overrides: Partial<ResolvedLine> & { modifiers?: string[] } = {}): ResolvedLine {

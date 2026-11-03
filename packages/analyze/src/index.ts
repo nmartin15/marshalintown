@@ -1,5 +1,5 @@
 export { analyzeCase, runAnalyzers } from "./run.js";
-export { charityCareLetter, itemizedBillLetter } from "./letters.js";
+export { callCard, charityCareLetter, disputeProviderLetter, itemizedBillLetter } from "./letters.js";
 export type { LetterDraft } from "./letters.js";
 export { renderReport } from "./report.js";
 export { parseBillText } from "./parseBillText.js";

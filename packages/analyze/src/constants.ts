@@ -30,4 +30,8 @@ export const ACTION_TEXT = {
   },
 } as const;
 
-export const LETTERS_READY = new Set<keyof typeof ACTION_TEXT>(["request_itemized_bill", "request_charity_care"]);
+export const LETTERS_READY = new Set<keyof typeof ACTION_TEXT>([
+  "request_itemized_bill",
+  "request_charity_care",
+  "dispute_provider_bill",
+]);

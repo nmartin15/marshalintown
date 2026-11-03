@@ -1,6 +1,6 @@
 # Marshal architecture
 
-Marshal helps a patient understand a medical bill, see how it compares with public prices, and prepare the next letter. The patient keeps the record. Marshal does not hold it.
+Marshal helps a patient understand a medical bill, see how it compares with public prices, and prepare the next letter. The patient keeps the record. Marshal does not hold it. The path from a summary bill to a line-specific letter, with the hours and the waits, is [docs/hospital-bill-flow.md](docs/hospital-bill-flow.md).
 
 Version 1 of this document. It replaces the 0.1 outline. The archive format and the command list are the stable core. Screens, model vendors, and price files plug into them.
 
@@ -33,7 +33,10 @@ activity.jsonl
 cases/{caseId}/case.json
 cases/{caseId}/documents/{documentId}.json
 cases/{caseId}/blobs/{documentId}
+cases/{caseId}/pages/{pageId}.json
+cases/{caseId}/page-blobs/{pageId}
 cases/{caseId}/extractions/{extractionId}.json
+cases/{caseId}/ocr/{extractionId}.json
 cases/{caseId}/corrections.json
 cases/{caseId}/assertions.json
 cases/{caseId}/runs/{runId}.json
@@ -60,6 +63,7 @@ Clients and tests talk to the library, not to files.
 - `createLibrary` / `openLibrary`
 - `setProfile` for household size, income, state, and coverage
 - `addDocument` saves the original bytes before any model runs
+- `addPage` appends another page of the same document. The first photo stays page 1
 - `updateEpisode` for provider, payer, ZIP, facility, and how the care was delivered
 - `saveExtraction` adds an extraction and does not delete the previous one
 - `correctLine` overrides a field on a line
@@ -74,19 +78,36 @@ Line ids are `{documentId}:L{lineNumber}`. A re-extraction of the same document 
 
 Coverage is one of `self_pay`, `uninsured`, `medicare`, `medicaid`, `fully_insured`, `self_funded`, or `unknown`. Appeals later depend on that distinction.
 
-## What happens after a photo
+## Reading a hospital bill
 
-The slots below exist in the format now. The first build fills only some of them.
+A hospital statement is not one page. A typical stay arrives as a summary page, then many itemized pages. Facility charges and physician charges are often separate documents. Itemized rows use revenue codes, a description, units, and a money column. A CPT code is often missing. The money is small, dense, and easy to misread as a neighbor column.
 
-1. Save the original.
-2. Classify the document.
-3. Attach it to a case, or open one.
-4. Extract lines with provenance. The patient can correct them.
-5. Match a bill line to an explanation-of-benefits line. The field exists as a future assertion. The matcher is not built yet.
-6. Run analyzers. Each one returns findings, benchmarks, protections, deadlines, or the facts it still needs.
-7. Offer a next step only when the facts support it. A summary bill can request an itemized bill. It cannot draft an insurer appeal.
-8. Draft a letter from one run. Keep the patient's edits.
-9. Record a deadline and file the response back into the case.
+One photo is one page. `addDocument` stores the first page. `addPage` stores the next pages on that same document, in order. A document that has no page records yet is treated as a single page, so older archives still open.
+
+The number reader is a layout OCR service, not a chat model and not a plain text OCR pass. Azure Document Intelligence layout, Amazon Textract tables, and Google Document AI all return words with boxes and a confidence. Marshal does not call one of them yet. When it does, each page is a disclosure, logged before the bytes leave the phone.
+
+The path from a photo to a line:
+
+1. Save the page bytes. Nothing is sent.
+2. The patient adds the next page, or marks the bill complete.
+3. A layout reader returns tokens: the printed text, a box on that page, and a confidence. Those tokens are stored beside the extraction so a later parse does not call the vendor again.
+4. Marshal's own code groups tokens into rows and columns. It does not ask a model to invent the digits.
+5. A model may label a column or a page role (summary, itemized, explanation of benefits). A label is kept only when every number it emits is already one of the tokens.
+6. Each money field keeps the raw glyphs (`1,250.00`), a confidence, and a normalized box. The integer cents are the resolved value. A correction by the patient still wins.
+7. Header fields, such as the hospital name, the account, and the total, stay as candidates. They are not written onto the episode until the patient confirms them. A bad read must not become the address on a letter.
+8. Analyzers run on the confirmed lines. A low-confidence amount or code is not compared with a fee schedule, and it is not counted as an error dollar. The patient is asked to check that number on the page.
+
+A single vision-model call that returns JSON is not this path. It can drop a digit, swap columns, or smooth a total so the lines appear to add up.
+
+## What happens after the pages are read
+
+1. Classify each page.
+2. Extract lines with the raw text and the box. The patient can correct them.
+3. Match a bill line to an explanation-of-benefits line. The field exists as a future assertion. The matcher is not built yet.
+4. Run analyzers. Each one returns findings, benchmarks, protections, deadlines, or the facts it still needs.
+5. Offer a next step only when the facts support it. A summary bill can request an itemized bill. It cannot draft an insurer appeal.
+6. Draft a letter from one run. Keep the patient's edits.
+7. Record a deadline and file the response back into the case.
 
 Action kinds reserved now:
 
@@ -94,7 +115,7 @@ Action kinds reserved now:
 | --- | --- |
 | `request_itemized_bill` | Letter |
 | `request_charity_care` | Letter asking for the hospital's application |
-| `dispute_provider_bill` | Named only |
+| `dispute_provider_bill` | Letter that names the line, plus a call card with the same facts |
 | `appeal_insurer_denial` | Named only |
 | `nsa_complaint` | Named only |
 | `gfe_dispute` | Named only |
@@ -108,7 +129,7 @@ An analyzer is a pure function of a case view plus a clock. It does not read the
 Built now:
 
 - missing itemized bill, and lines with no printed code
-- low-confidence extraction lines
+- low-confidence extraction lines, including a single field whose read was uncertain
 - duplicate codes on the same day, unless a modifier such as 26 and TC separates them
 - totals that do not match the lines
 - Medicare Physician Fee Schedule comparison, when a fee file is loaded
@@ -117,13 +138,13 @@ Built now:
 
 A finding has a severity (`info`, `review`, `likely_error`), a confidence, evidence, citations, and the action kinds it supports. `possibleErrorCents` is set only for a concrete billing error such as a duplicate line. A gap versus Medicare is not an error dollar. Charity care is not an error dollar.
 
-The wide-gap review fires only when the billed amount is at least six times a locality-adjusted rate and the care setting was provided. A national rate is shown and does not raise that flag. Six is a named constant. A sample fee file must be labeled as a sample. The report uses the word Medicare for a rate only when the file's publisher is the Centers for Medicare & Medicaid Services.
+The wide-gap review fires only when the billed amount is at least six times a locality-adjusted rate, the care setting was provided, and both the code and the billed amount were read with more than low confidence. A national rate is shown and does not raise that flag. Six is a named constant. A sample fee file must be labeled as a sample. The report uses the word Medicare for a rate only when the file's publisher is the Centers for Medicare & Medicaid Services.
 
 Washington charity care follows RCW 70.170.060 for dates of service on or after July 1, 2022. The discount applies to the patient-responsibility portion of a hospital bill. The 2026 HHS poverty guidelines are the loaded income table. Another year, an unknown hospital tier, or a non-hospital bill does not receive a guessed result. Partial discounts mention that a hospital may consider assets. The hospital still decides.
 
 The federal screening can return yes for the good faith estimate dollar test when the entered facts meet 45 CFR 149.620, including the $400 gap and the 120-day window. Balance-billing protection stays yes only when the answers support it, and otherwise stays maybe or no. Ground ambulance is reported as outside that protection.
 
-Text extraction of a simple fixture bill is built. Photo and PDF reading through a model is a port, not a built client. A model call has to go through `recordDisclosure` first.
+Text extraction of a simple fixture bill is built. The page, box, and token fields are in the archive. A live layout-OCR client is not. A call to one has to go through `recordDisclosure` first, one page at a time.
 
 ## Honesty rules
 

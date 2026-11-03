@@ -57,11 +57,68 @@ export type CodeRef = {
   modifiers: string[];
 };
 
+export type NormalizedBox = {
+  pageIndex: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+};
+
 export type Provenance = {
   documentId: string;
-  page?: number;
+  pageIndex?: number;
+  pageId?: string;
   snippet?: string;
+  box?: NormalizedBox;
 };
+
+export type ReadField =
+  | "dateOfService"
+  | "code"
+  | "descriptionFromBill"
+  | "units"
+  | "billedCents"
+  | "allowedCents"
+  | "insurancePaidCents"
+  | "patientResponsibilityCents"
+  | "revenueCode";
+
+export type FieldRead = {
+  field: ReadField;
+  raw: string;
+  confidence: Confidence;
+  box?: NormalizedBox;
+};
+
+export type HeaderField =
+  | "providerName"
+  | "facilityName"
+  | "payerName"
+  | "accountRef"
+  | "statementDate"
+  | "serviceStart"
+  | "serviceEnd"
+  | "totalBilled"
+  | "amountDue"
+  | "patientResponsibility";
+
+export type HeaderRead = {
+  field: HeaderField;
+  raw: string;
+  value?: string | number;
+  confidence: Confidence;
+  box?: NormalizedBox;
+};
+
+export type OcrToken = {
+  pageIndex: number;
+  text: string;
+  confidence: number;
+  box: NormalizedBox;
+};
+
+export type PageRole = "summary" | "itemized" | "eob" | "other" | "unknown";
 
 export type Json =
   | null
@@ -117,6 +174,20 @@ export type DocumentRecord = {
   blobPath: string;
 };
 
+export type PageRecord = {
+  id: string;
+  documentId: string;
+  index: number;
+  role: PageRole;
+  mime: string;
+  byteLength: number;
+  sha256: string;
+  capturedAt: string;
+  blobPath: string;
+  width?: number;
+  height?: number;
+};
+
 export type Totals = {
   billedCents?: Cents;
   amountDueCents?: Cents;
@@ -139,9 +210,15 @@ export type LineItem = {
   patientResponsibilityCents?: Cents;
   confidence: Confidence;
   provenance?: Provenance;
+  reads?: FieldRead[];
 };
 
 export type LineDraft = Omit<LineItem, "id" | "documentId" | "extractionId">;
+
+export type ExtractionReader = {
+  vendor: string;
+  model: string;
+};
 
 export type ExtractionRecord = {
   id: string;
@@ -149,6 +226,10 @@ export type ExtractionRecord = {
   createdAt: string;
   method: "fixture" | "pdf-text" | "vision" | "manual" | "text";
   model?: string;
+  reader?: ExtractionReader;
+  header?: HeaderRead[];
+  warnings?: string[];
+  tokensPath?: string;
   totals?: Totals;
   lines: LineItem[];
 };
@@ -305,6 +386,7 @@ export type CaseView = {
   episode: Episode;
   profile: HouseholdProfile;
   documents: DocumentRecord[];
+  pages: PageRecord[];
   lines: ResolvedLine[];
   extractions: ExtractionRecord[];
   assertions: Assertion[];

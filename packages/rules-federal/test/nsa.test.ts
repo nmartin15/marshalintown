@@ -81,6 +81,7 @@ function input(options: {
     episode: { careSetting: options.careSetting, network: options.network },
     profile: { coverage: options.coverage },
     documents: [],
+    pages: [],
     lines: [],
     extractions:
       options.billed === undefined

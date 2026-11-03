@@ -18,6 +18,18 @@ export function blobPath(caseId: string, documentId: string): string {
   return `cases/${caseId}/blobs/${documentId}`;
 }
 
+export function pageRecordPath(caseId: string, pageId: string): string {
+  return `cases/${caseId}/pages/${pageId}.json`;
+}
+
+export function pageBlobPath(caseId: string, pageId: string): string {
+  return `cases/${caseId}/page-blobs/${pageId}`;
+}
+
+export function tokensPath(caseId: string, extractionId: string): string {
+  return `cases/${caseId}/ocr/${extractionId}.json`;
+}
+
 export function extractionPath(caseId: string, extractionId: string): string {
   return `cases/${caseId}/extractions/${extractionId}.json`;
 }

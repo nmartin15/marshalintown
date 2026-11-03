@@ -1,4 +1,4 @@
-import type { Analyzer, AnalyzerOutput, Finding, ResolvedLine } from "@marshal/records";
+import { fieldConfidence, type Analyzer, type AnalyzerOutput, type Finding, type ResolvedLine } from "@marshal/records";
 
 const DISTINGUISHING = new Set(["26", "TC", "LT", "RT", "50", "59", "XE", "XS", "XP", "XU"]);
 
@@ -21,22 +21,31 @@ export function duplicateAnalyzer(): Analyzer {
         const dollars = extra.every((line) => line.billedCents !== undefined)
           ? extra.reduce((sum, line) => sum + (line.billedCents ?? 0), 0)
           : undefined;
+        const unsure = ordered.some(
+          (line) =>
+            fieldConfidence(line, "code") === "low" ||
+            fieldConfidence(line, "dateOfService") === "low" ||
+            fieldConfidence(line, "billedCents") === "low",
+        );
         const code = ordered[0]?.code?.value ?? "this code";
         findings.push({
           id: `duplicate-${ordered.map((line) => line.id).join("-")}`,
-          severity: "likely_error",
+          severity: unsure ? "review" : "likely_error",
           category: "duplicate",
           lineIds: ordered.map((line) => line.id),
           title: `Code ${code} appears more than once on the same day.`,
-          explanation:
-            "The same code, date, and modifiers were billed more than once. Ask the provider if one of these lines is a copy. A repeated charge can be a billing error.",
-          confidence: "high",
-          confidenceReason: "The code, date, and distinguishing modifiers match.",
+          explanation: unsure
+            ? "The same code, date, and modifiers appear more than once, but one of those reads was uncertain. Check the page before treating this as a billing error."
+            : "The same code, date, and modifiers were billed more than once. Ask the provider if one of these lines is a copy. A repeated charge can be a billing error.",
+          confidence: unsure ? "low" : "high",
+          confidenceReason: unsure
+            ? "One of these lines was hard to read, so the repeated charge is not counted as an error."
+            : "The code, date, and distinguishing modifiers match.",
           evidence: ordered.map((line) => ({
             label: `Line ${line.lineNumber}`,
             value: line.billedCents === undefined ? code : `${code} for ${cents(line.billedCents)}`,
           })),
-          possibleErrorCents: dollars,
+          possibleErrorCents: unsure ? undefined : dollars,
           supportsActions: ["dispute_provider_bill"],
           sources: [],
         });
@@ -55,8 +64,11 @@ export function mathAnalyzer(): Analyzer {
       for (const extraction of input.extractions) {
         const expected = extraction.totals?.billedCents;
         if (expected === undefined) continue;
+        const totalRead = extraction.header?.find((item) => item.field === "totalBilled");
+        if (totalRead?.confidence === "low") continue;
         const lines = input.lines.filter((line) => line.documentId === extraction.documentId);
         if (lines.length === 0 || lines.some((line) => line.billedCents === undefined)) continue;
+        if (lines.some((line) => fieldConfidence(line, "billedCents") === "low")) continue;
         const actual = lines.reduce((sum, line) => sum + (line.billedCents ?? 0), 0);
         if (actual === expected) continue;
         findings.push({
@@ -134,7 +146,9 @@ export function confidenceAnalyzer(): Analyzer {
     id: "extraction-confidence",
     version: "1",
     run(input): AnalyzerOutput {
-      const low = input.lines.filter((line) => line.confidence === "low");
+      const low = input.lines.filter(
+        (line) => line.confidence === "low" || line.reads?.some((read) => read.confidence === "low") === true,
+      );
       if (low.length === 0) return {};
       return {
         findings: [
