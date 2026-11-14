@@ -4,6 +4,8 @@ Native SwiftUI shell for Marshal. This is the product phone app.
 
 Open `Marshal.xcodeproj` in Xcode 16+, pick an iPhone simulator or device, and run.
 
+**Try it without a real bill:** tap **See a sample**, or photograph a made-up statement. Full fake-bill recipe and privacy notes are in the root [`README.md`](../../README.md#try-it).
+
 If you change `project.yml`, regenerate with:
 
 ```bash

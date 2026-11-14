@@ -15,7 +15,7 @@ Marshal is an AGPL-3.0 project. A contribution that changes the archive format, 
 
 ## Reading bills
 
-The default path is on-device Apple Vision. Contributors and users do not need Azure or any OCR vendor to build or run the app.
+The default path is on-device Apple Vision. Contributors and users do not need Azure or any OCR vendor to build or run the app. You also do not need a real medical bill: use **See a sample** or the fake-bill recipe under **Try it** in the root `README.md`.
 
 Cloud layout OCR is optional. If you enable it, use local-only credentials (`MarshalLayoutOcrEndpoint`, `MarshalLayoutOcrKey`) and never commit them. Every vendor call must go through `recordDisclosure` before image bytes leave the device. See the root `README.md` and `apps/Marshal/README.md`.
 

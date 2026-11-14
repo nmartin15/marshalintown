@@ -4,9 +4,58 @@ Marshal helps a patient read a medical bill, compare it with a public benchmark,
 
 The software is licensed under the GNU Affero General Public License, version 3. See `LICENSE` and `ARCHITECTURE.md`.
 
+## Try it
+
+You do **not** need a real medical bill. Use the built-in sample, or photograph a fake bill you invent in two minutes.
+
+### 1. Run the iOS app
+
+Open [`apps/Marshal/Marshal.xcodeproj`](apps/Marshal) in Xcode 16+, pick an iPhone simulator or device, press Run.
+
+### 2. Fastest path — sample bill
+
+On the home screen, tap **See a sample** → **Continue** → **See the letters**. That exercises findings, next steps, and drafts without the camera.
+
+### 3. Fake bill recipe (camera / Vision path)
+
+Make a pretend hospital statement. Notes, Pages, Google Docs, or a text file is enough. Use invented names only.
+
+Paste something like this, make the text large, then screenshot it (or print it and photograph it with the simulator photo library / device camera):
+
+```text
+Northwater Hospital
+Account A-100
+Service date 2026-03-02
+ZIP 98101
+
+Date       Code   Description                 Charge
+2026-03-02 99283  Emergency visit, moderate   450.00
+2026-03-02 71046  Chest x-ray, two views       80.00
+2026-03-02 71046  Chest x-ray, two views       80.00
+2026-03-02 70450  CT scan, head              2400.00
+
+Total charges                               3010.00
+Amount due                                   180.00
+```
+
+In the app:
+
+1. **Take photo** (or add from the photo library on the simulator).
+2. **Use this photo** → add a second page if you want a stack → **That's the whole bill** / **Read on this phone**.
+3. Confirm or fix any shaky lines → **Continue**.
+4. Open **See the letters**, try **Add facts**, and optionally **Export archive**.
+
+**Optional fake EOB** (same case): invent a second page titled “Explanation of Benefits” / “This is not a bill” with the same codes and different amounts. From results, **Add a later envelope** → Explanation of benefits → photograph it → then **Match EOB lines**.
+
+Tips that help Vision: high contrast, one page per photo, codes and money in clear columns, dollars with cents (`450.00`).
+
+### 4. If you ever use a real bill
+
+Only on your own phone. Do not commit photos, exports, or account numbers. Do not paste real bills into GitHub issues or PRs. Leave optional cloud layout OCR off unless you accept that those pages leave the device (each send is logged as a disclosure).
+
 ## Product shell (iOS)
 
-The shipping phone UI is the SwiftUI app in [`apps/Marshal`](apps/Marshal). Open `apps/Marshal/Marshal.xcodeproj` in Xcode, run on a simulator or device.
+The shipping phone UI is the SwiftUI app in [`apps/Marshal`](apps/Marshal).
 
 - **Sample bill** runs the analyzers and drafts letters / a call card.
 - **Camera** saves bill pages into the local archive on this phone.
