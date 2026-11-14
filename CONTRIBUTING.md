@@ -11,6 +11,13 @@ Marshal is an AGPL-3.0 project. A contribution that changes the archive format, 
 - `packages/rules-federal` is the No Surprises Act screening.
 - `packages/fixtures` builds the demo archive.
 - `apps/mobile` is the Expo shell. It calls commands. It does not decide whether a charge is wrong.
+- `apps/Marshal` is the shipping iOS product shell (SwiftUI + local Swift packages). Prefer it for product UI work.
+
+## Reading bills
+
+The default path is on-device Apple Vision. Contributors and users do not need Azure or any OCR vendor to build or run the app.
+
+Cloud layout OCR is optional. If you enable it, use local-only credentials (`MarshalLayoutOcrEndpoint`, `MarshalLayoutOcrKey`) and never commit them. Every vendor call must go through `recordDisclosure` before image bytes leave the device. See the root `README.md` and `apps/Marshal/README.md`.
 
 ## Archive changes
 

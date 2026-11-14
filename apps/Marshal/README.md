@@ -26,7 +26,42 @@ Current build:
 - Next-step cards for itemized / charity / dispute / GFE / surprise-bill / appeal (says when a letter is not ready)
 - Bill↔EOB line matching when an explanation of benefits is on the case
 - Export / import the local archive as JSON (optional passphrase)
-- Optional Azure Document Intelligence layout OCR: set `MarshalLayoutOcrEndpoint` and `MarshalLayoutOcrKey` in Info.plist or UserDefaults. Each page records a disclosure before it leaves the phone. Apple Vision remains the default.
+
+## How bill reading works
+
+### Default (what most people should use)
+
+No cloud account. No API keys.
+
+1. Take photos of the bill pages.
+2. Tap **That's the whole bill** (or **Read on this phone** if a cloud reader is also configured).
+3. Apple Vision extracts text and boxes on the device.
+4. You confirm or fix shaky lines, then analyzers and letters run.
+
+That is the supported open-source path. Clone, open Xcode, run.
+
+### Optional: Azure layout OCR (leaves the phone)
+
+Use this only when you deliberately want a cloud layout model. It is **off** unless you add credentials on your machine.
+
+| Key | Where | What |
+| --- | --- | --- |
+| `MarshalLayoutOcrEndpoint` | Info.plist user-defined setting, or `UserDefaults` | Azure Document Intelligence endpoint, e.g. `https://YOUR-RESOURCE.cognitiveservices.azure.com` |
+| `MarshalLayoutOcrKey` | same | The resource API key |
+
+**Info.plist (local only):** in Xcode → Marshal target → Info → add the two keys, or inject them from a gitignored xcconfig. Do not push keys to GitHub.
+
+**UserDefaults (simulator/device):** set the same two string keys before launch if you prefer not to touch the plist.
+
+When both values are present:
+
+- The saved-pages screen shows **Read on this phone** and **Send pages for layout read**.
+- **Send pages for layout read** uses `DisclosureGatedLayoutReader` → `recordDisclosure` for each page, then Azure `prebuilt-layout`.
+- Results list those disclosures under **Left this phone**.
+
+When either value is missing, only the on-device path is offered. See `LayoutOcrConfig.swift` and `AzureDocumentIntelligenceLayoutClient.swift`.
+
+Other vendors (Textract, Document AI) are not wired; new clients must implement `LayoutOcrClient` and go through the disclosure gate. Never send a page without `recordDisclosure` first.
 
 ### TestFlight archive
 
