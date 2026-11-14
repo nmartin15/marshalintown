@@ -111,7 +111,18 @@ struct RootView: View {
     case .results(let caseId, _, let isSample):
       ResultsScreen(model: model, caseId: caseId, isSample: isSample)
     case .letter(let pages, let returnTo):
-      LetterScreen(pages: pages) {
+      LetterScreen(
+        model: model,
+        caseId: {
+          switch returnTo {
+          case .results(let caseId, _, _), .review(let caseId, _, _):
+            return caseId
+          default:
+            return nil
+          }
+        }(),
+        pages: pages
+      ) {
         switch returnTo {
         case .capture:
           model.screen = .capture

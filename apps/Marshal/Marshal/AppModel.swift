@@ -34,6 +34,7 @@ struct LetterPage: Identifiable, Equatable {
   var body: String
   var filename: String
   var note: String
+  var kind: ActionKind?
 }
 
 enum Screen: Equatable {
@@ -186,7 +187,8 @@ final class AppModel: ObservableObject {
             title: "Itemized bill",
             body: photoLetter,
             filename: "itemized-bill.txt",
-            note: "Add your name before you send it. You decide."
+            note: "Add your name before you send it. You decide.",
+            kind: .requestItemizedBill
           ),
         ],
         returnTo: .saved(pages)
@@ -237,7 +239,8 @@ final class AppModel: ObservableObject {
               title: "Itemized bill",
               body: photoLetter,
               filename: "itemized-bill.txt",
-              note: "Add your name before you send it. You decide."
+              note: "Add your name before you send it. You decide.",
+              kind: .requestItemizedBill
             ),
           ],
           returnTo: .saved(pages)
@@ -464,27 +467,46 @@ final class AppModel: ObservableObject {
     let kinds = Set(view.runs.last?.findings.flatMap(\.supportsActions) ?? [])
     let send = "Add your name before you send it. You decide."
     if let body = dispute.body {
-      pages.append(LetterPage(title: "The charge", body: body, filename: "question-a-charge.txt", note: send))
+      pages.append(LetterPage(title: "The charge", body: body, filename: "question-a-charge.txt", note: send, kind: .disputeProviderBill))
     }
     if let body = card.body {
-      pages.append(LetterPage(title: "Call card", body: body, filename: "call-card.txt", note: "Keep this if you call. You decide what to say."))
+      pages.append(LetterPage(title: "Call card", body: body, filename: "call-card.txt", note: "Keep this if you call. You decide what to say.", kind: .disputeProviderBill))
     }
     if let body = itemized.body, kinds.contains(.requestItemizedBill) || view.lines.isEmpty {
-      pages.append(LetterPage(title: "Itemized bill", body: body, filename: "itemized-bill.txt", note: send))
+      pages.append(LetterPage(title: "Itemized bill", body: body, filename: "itemized-bill.txt", note: send, kind: .requestItemizedBill))
     }
     if let body = charity.body {
-      pages.append(LetterPage(title: "Charity care", body: body, filename: "charity-care.txt", note: send))
+      pages.append(LetterPage(title: "Charity care", body: body, filename: "charity-care.txt", note: send, kind: .requestCharityCare))
     }
     if let body = gfe.body {
-      pages.append(LetterPage(title: "Good faith estimate", body: body, filename: "gfe-dispute.txt", note: send))
+      pages.append(LetterPage(title: "Good faith estimate", body: body, filename: "gfe-dispute.txt", note: send, kind: .gfeDispute))
     }
     if let body = nsa.body {
-      pages.append(LetterPage(title: "Surprise bill", body: body, filename: "surprise-bill.txt", note: send))
+      pages.append(LetterPage(title: "Surprise bill", body: body, filename: "surprise-bill.txt", note: send, kind: .nsaComplaint))
     }
     if let body = appeal.body {
-      pages.append(LetterPage(title: "Appeal", body: body, filename: "appeal.txt", note: send))
+      pages.append(LetterPage(title: "Appeal", body: body, filename: "appeal.txt", note: send, kind: .appealInsurerDenial))
     }
     return pages
+  }
+
+  func recordSharedLetter(caseId: String, page: LetterPage) async {
+    guard let kind = page.kind, let library = resultsLibrary else { return }
+    do {
+      let view = try await library.project(caseId: caseId)
+      guard let runId = view.runs.last?.id else { return }
+      let action = try await library.saveAction(
+        caseId: caseId,
+        kind: kind,
+        basedOnRunId: runId,
+        body: page.body
+      )
+      _ = try await library.markActionSent(caseId: caseId, actionId: action.id)
+      resultsToken = UUID()
+    } catch {
+      // Sharing still works even if the archive write fails.
+      errorMessage = error.localizedDescription
+    }
   }
 
   private func reanalyze(caseId: String, isSample: Bool) async {

@@ -531,6 +531,15 @@ struct ResultsScreen: View {
             ProtectionCard(protection: protection)
           }
 
+          if !run.deadlines.isEmpty {
+            Text("Dates to watch")
+              .font(.system(size: 20, weight: .bold))
+              .padding(.top, 8)
+            ForEach(run.deadlines, id: \.id) { deadline in
+              DeadlineCard(deadline: deadline)
+            }
+          }
+
           let steps = nextSteps(for: view)
           if !steps.isEmpty {
             Text("Next steps")
@@ -609,6 +618,8 @@ struct ResultsScreen: View {
 }
 
 struct LetterScreen: View {
+  @ObservedObject var model: AppModel
+  let caseId: String?
   let pages: [LetterPage]
   let onBack: () -> Void
   @State private var index = 0
@@ -671,10 +682,43 @@ struct LetterScreen: View {
           .padding(.vertical, 16)
           .background(MarshalTheme.ink, in: Capsule())
       }
+      .simultaneousGesture(
+        TapGesture().onEnded {
+          guard let caseId else { return }
+          Task { await model.recordSharedLetter(caseId: caseId, page: page) }
+        }
+      )
       .padding(.horizontal, 18)
       .padding(.bottom, 18)
     }
     .background(MarshalTheme.paper.ignoresSafeArea())
+  }
+}
+
+struct DeadlineCard: View {
+  let deadline: Deadline
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 6) {
+      Text("Deadline")
+        .font(.system(size: 12, weight: .bold))
+        .tracking(0.6)
+        .textCase(.uppercase)
+        .foregroundStyle(MarshalTheme.hot)
+      Text(deadline.title)
+        .font(.system(size: 20, weight: .bold))
+      if let dueOn = deadline.dueOn {
+        Text(dueOn)
+          .font(.system(size: 18, weight: .semibold))
+      }
+      Text(deadline.reason)
+        .font(.system(size: 16))
+        .foregroundStyle(Color(white: 0.16))
+        .padding(.top, 2)
+    }
+    .padding(16)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(MarshalTheme.hotWash, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
   }
 }
 
