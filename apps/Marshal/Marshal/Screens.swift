@@ -58,6 +58,14 @@ struct CaptureScreen: View {
       .frame(maxWidth: .infinity)
       .padding(.top, 22)
 
+      Button("Use sample photos") {
+        Task { await model.useBundledSamplePhotos() }
+      }
+      .font(.system(size: 16, weight: .semibold))
+      .foregroundStyle(Color(white: 0.64))
+      .frame(maxWidth: .infinity)
+      .padding(.top, 12)
+
       Button("Open your case") {
         Task { await model.openLatestCase() }
       }
@@ -372,14 +380,16 @@ struct ReviewScreen: View {
     }
     VStack(spacing: 0) {
       HStack {
-        Button("Back") { model.screen = .capture }
+        Button("Back") {
+          model.openCaseHome(caseId: caseId, isSample: isSample)
+        }
           .font(.system(size: 16, weight: .bold))
           .foregroundStyle(MarshalTheme.ink)
         Spacer()
         Text("Check the lines")
           .font(.system(size: 18, weight: .bold))
         Spacer()
-        Color.clear.frame(width: 40)
+        Color.clear.frame(width: 56, height: 1)
       }
       .padding(.horizontal, 18)
       .padding(.top, 18)
@@ -567,7 +577,9 @@ struct ResultsScreen: View {
   private func resultsBody(view: CaseView, run: AnalysisRun) -> some View {
     VStack(spacing: 0) {
       HStack {
-        Button("Back") { model.screen = .capture }
+        Button("Back") {
+          model.openCaseHome(caseId: caseId, isSample: isSample)
+        }
           .font(.system(size: 16, weight: .bold))
           .foregroundStyle(MarshalTheme.ink)
         Spacer()
@@ -1209,4 +1221,247 @@ private func shortCharity(_ protection: Protection) -> String {
 
 private func formatOptional(_ cents: Int?) -> String {
   cents.map(formatCents) ?? "—"
+}
+
+struct OnboardingScreen: View {
+  @ObservedObject var model: AppModel
+  @State private var state = "WA"
+  @State private var householdSize = 1
+  @State private var coverage: CoverageKind = .unknown
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      Text("MARSHAL")
+        .font(.system(size: 13, weight: .bold))
+        .tracking(2.4)
+        .foregroundStyle(MarshalTheme.lime)
+        .padding(.top, 8)
+
+      Text("A few facts\nabout you.")
+        .font(.system(size: 44, weight: .bold))
+        .foregroundStyle(MarshalTheme.white)
+        .padding(.top, 18)
+
+      Text("Optional. Used for charity-care and coverage hints. Skip anytime.")
+        .font(.system(size: 17))
+        .foregroundStyle(Color(white: 0.78))
+        .padding(.top, 14)
+
+      VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 8) {
+          Text("State")
+            .font(.system(size: 13, weight: .bold))
+            .foregroundStyle(Color(white: 0.64))
+          TextField("WA", text: $state)
+            .textInputAutocapitalization(.characters)
+            .font(.system(size: 18, weight: .semibold))
+            .foregroundStyle(MarshalTheme.white)
+            .padding(14)
+            .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
+
+        Stepper(value: $householdSize, in: 1...12) {
+          Text("Household size: \(householdSize)")
+            .font(.system(size: 17, weight: .semibold))
+            .foregroundStyle(MarshalTheme.white)
+        }
+
+        VStack(alignment: .leading, spacing: 8) {
+          Text("Coverage")
+            .font(.system(size: 13, weight: .bold))
+            .foregroundStyle(Color(white: 0.64))
+          Picker("Coverage", selection: $coverage) {
+            Text("Not sure").tag(CoverageKind.unknown)
+            Text("Self-pay").tag(CoverageKind.selfPay)
+            Text("Uninsured").tag(CoverageKind.uninsured)
+            Text("Employer or commercial").tag(CoverageKind.fullyInsured)
+            Text("Self-funded plan").tag(CoverageKind.selfFunded)
+            Text("Medicare").tag(CoverageKind.medicare)
+            Text("Medicaid").tag(CoverageKind.medicaid)
+          }
+          .pickerStyle(.menu)
+          .tint(MarshalTheme.lime)
+        }
+      }
+      .padding(.top, 28)
+
+      Spacer(minLength: 12)
+
+      Button("Save and continue") {
+        Task {
+          await model.saveOnboardingProfile(
+            state: state,
+            householdSize: householdSize,
+            coverage: coverage
+          )
+        }
+      }
+      .font(.system(size: 17, weight: .bold))
+      .foregroundStyle(MarshalTheme.ink)
+      .frame(maxWidth: .infinity)
+      .padding(.vertical, 16)
+      .background(MarshalTheme.lime, in: Capsule())
+
+      Button("Skip for now") {
+        model.skipOnboarding()
+      }
+      .font(.system(size: 16, weight: .semibold))
+      .foregroundStyle(Color(white: 0.64))
+      .frame(maxWidth: .infinity)
+      .padding(.top, 16)
+      .padding(.bottom, 8)
+    }
+    .padding(.horizontal, 28)
+    .background(MarshalTheme.desk.ignoresSafeArea())
+  }
+}
+
+struct CaseHomeScreen: View {
+  @ObservedObject var model: AppModel
+  let caseId: String
+  let isSample: Bool
+  @State private var view: CaseView?
+
+  var body: some View {
+    Group {
+      if let view {
+        caseBody(view: view)
+      } else {
+        Text("Opening your case…")
+          .font(.system(size: 18))
+          .foregroundStyle(MarshalTheme.muted)
+          .frame(maxWidth: .infinity, maxHeight: .infinity)
+          .background(MarshalTheme.paper.ignoresSafeArea())
+      }
+    }
+    .task(id: "\(caseId)-\(model.resultsToken)") {
+      guard let library = model.resultsLibrary else { return }
+      view = try? await library.project(caseId: caseId)
+    }
+  }
+
+  @ViewBuilder
+  private func caseBody(view: CaseView) -> some View {
+    VStack(spacing: 0) {
+      HStack {
+        Button("Home") { model.screen = .capture }
+          .font(.system(size: 16, weight: .bold))
+          .foregroundStyle(MarshalTheme.ink)
+        Spacer()
+        Text("Your case")
+          .font(.system(size: 18, weight: .bold))
+        Spacer()
+        if isSample {
+          Text("Sample")
+            .font(.system(size: 12, weight: .bold))
+            .foregroundStyle(MarshalTheme.lime)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .background(MarshalTheme.ink, in: Capsule())
+        } else {
+          Color.clear.frame(width: 56, height: 1)
+        }
+      }
+      .padding(.horizontal, 18)
+      .padding(.top, 18)
+      .padding(.bottom, 8)
+
+      ScrollView {
+        VStack(alignment: .leading, spacing: 14) {
+          Text(view.episode.providerName ?? "Open case")
+            .font(.system(size: 36, weight: .bold))
+            .foregroundStyle(MarshalTheme.ink)
+
+          Text(caseStatusLabel(view.status))
+            .font(.system(size: 16, weight: .semibold))
+            .foregroundStyle(MarshalTheme.muted)
+
+          if let account = view.episode.accountRef {
+            Text("Account \(account)")
+              .font(.system(size: 15))
+              .foregroundStyle(MarshalTheme.muted)
+          }
+
+          Text("Documents")
+            .font(.system(size: 20, weight: .bold))
+            .padding(.top, 8)
+
+          if view.documents.isEmpty {
+            Text("No pages yet.")
+              .font(.system(size: 16))
+              .foregroundStyle(MarshalTheme.muted)
+          } else {
+            ForEach(view.documents, id: \.id) { document in
+              VStack(alignment: .leading, spacing: 4) {
+                Text(documentKindLabel(document.kind))
+                  .font(.system(size: 17, weight: .semibold))
+                Text(document.filename)
+                  .font(.system(size: 14))
+                  .foregroundStyle(MarshalTheme.muted)
+              }
+              .padding(14)
+              .frame(maxWidth: .infinity, alignment: .leading)
+              .background(MarshalTheme.white, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            }
+          }
+        }
+        .padding(.horizontal, 18)
+        .padding(.bottom, 180)
+      }
+
+      VStack(spacing: 10) {
+        Button(view.runs.isEmpty ? "Check the lines" : "See findings") {
+          Task { await model.continueFromCaseHome(caseId: caseId, isSample: isSample) }
+        }
+        .font(.system(size: 17, weight: .bold))
+        .foregroundStyle(MarshalTheme.white)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 16)
+        .background(MarshalTheme.ink, in: Capsule())
+
+        Button("Add facts") {
+          model.screen = .facts(caseId: caseId, libraryToken: model.resultsToken, isSample: isSample)
+        }
+        .font(.system(size: 16, weight: .bold))
+        .foregroundStyle(MarshalTheme.ink)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 14)
+        .overlay(Capsule().stroke(Color(white: 0.75), lineWidth: 1))
+
+        Button("Add a later envelope") {
+          model.screen = .chooseEnvelope(caseId: caseId, isSample: isSample)
+        }
+        .font(.system(size: 16, weight: .bold))
+        .foregroundStyle(MarshalTheme.ink)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 14)
+        .overlay(Capsule().stroke(Color(white: 0.75), lineWidth: 1))
+      }
+      .padding(.horizontal, 18)
+      .padding(.bottom, 18)
+    }
+    .background(MarshalTheme.paper.ignoresSafeArea())
+  }
+}
+
+private func documentKindLabel(_ kind: DocumentKind) -> String {
+  switch kind {
+  case .summaryBill: return "Summary bill"
+  case .itemizedBill: return "Itemized bill"
+  case .eob: return "Explanation of benefits"
+  case .goodFaithEstimate: return "Good faith estimate"
+  case .denial: return "Denial"
+  case .other: return "Other document"
+  case .unknown: return "Bill page"
+  }
+}
+
+private func caseStatusLabel(_ status: CaseStatus) -> String {
+  switch status {
+  case .empty: return "Empty case"
+  case .needsExtraction: return "Needs a read"
+  case .needsItemizedBill: return "Needs an itemized bill"
+  case .readyToAnalyze: return "Ready to check"
+  case .analyzed: return "Findings ready"
+  }
 }

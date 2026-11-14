@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		0390EE2A923CC7DF2BDBDF55 /* README.md in Resources */ = {isa = PBXBuildFile; fileRef = 8C74014B737255C8FF6B4436 /* README.md */; };
 		07CB92646348F2DFF252066A /* MarshalApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97634BA70D0FC56694813C65 /* MarshalApp.swift */; };
 		2447567E7E3CE26F2121EE30 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F21933C8A92E6BDB4E12C82F /* Assets.xcassets */; };
 		270A474E62332B0457A9492F /* MarshalAnalyze in Frameworks */ = {isa = PBXBuildFile; productRef = F8AFE27F77BFC17D8C5F47FC /* MarshalAnalyze */; };
@@ -17,9 +18,11 @@
 		A29031E13529415DFC50A475 /* MarshalFixtures in Frameworks */ = {isa = PBXBuildFile; productRef = 21FEB7A5AC71A31D13DE7CC8 /* MarshalFixtures */; };
 		A5D5622EAEF773D6ECCA53E2 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 723F5D6B26D48EDE2E08CB07 /* Theme.swift */; };
 		B45AA62D39185A6D10903D84 /* SampleFlowUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BD5EDADB97619C7271D359F /* SampleFlowUITests.swift */; };
+		C4E936B47C2730EFBA909626 /* fake-eob.png in Resources */ = {isa = PBXBuildFile; fileRef = 0790A4238F8FDDCB36BA975B /* fake-eob.png */; };
 		CE9C01E050491829E5E19164 /* CameraPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8AAF01C9B8122C0DD7532719 /* CameraPicker.swift */; };
 		D0694348FA305B3222175836 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1357564DCDBCB7E3F7A6ED5B /* AppModel.swift */; };
 		E25FBBDA7187E6F0E2BEBDCE /* VisionBillReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2BFE3C34897B93D52372A25 /* VisionBillReader.swift */; };
+		FA1896D7E1F80453058B5052 /* fake-itemized-bill.png in Resources */ = {isa = PBXBuildFile; fileRef = E6552D4F57813CADF23ED86F /* fake-itemized-bill.png */; };
 		FAE6B5F53CB087C0048065A9 /* AzureDocumentIntelligenceLayoutClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 929DB7E193752741BBEC1D72 /* AzureDocumentIntelligenceLayoutClient.swift */; };
 /* End PBXBuildFile section */
 
@@ -34,11 +37,13 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		0790A4238F8FDDCB36BA975B /* fake-eob.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "fake-eob.png"; sourceTree = "<group>"; };
 		1357564DCDBCB7E3F7A6ED5B /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
 		2BD5EDADB97619C7271D359F /* SampleFlowUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SampleFlowUITests.swift; sourceTree = "<group>"; };
 		68D5FF47F6C4481E803A33A2 /* MarshalAnalyze */ = {isa = PBXFileReference; lastKnownFileType = folder; name = MarshalAnalyze; path = Packages/MarshalAnalyze; sourceTree = SOURCE_ROOT; };
 		723F5D6B26D48EDE2E08CB07 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		8AAF01C9B8122C0DD7532719 /* CameraPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraPicker.swift; sourceTree = "<group>"; };
+		8C74014B737255C8FF6B4436 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
 		8CA1EE17C1767DA582DF10BF /* LayoutOcrConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LayoutOcrConfig.swift; sourceTree = "<group>"; };
 		929DB7E193752741BBEC1D72 /* AzureDocumentIntelligenceLayoutClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AzureDocumentIntelligenceLayoutClient.swift; sourceTree = "<group>"; };
 		97634BA70D0FC56694813C65 /* MarshalApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarshalApp.swift; sourceTree = "<group>"; };
@@ -48,6 +53,7 @@
 		C7AE1CE695C3994E88E7603D /* Screens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Screens.swift; sourceTree = "<group>"; };
 		DB85D050A7BE936745E54D25 /* MarshalFixtures */ = {isa = PBXFileReference; lastKnownFileType = folder; name = MarshalFixtures; path = Packages/MarshalFixtures; sourceTree = SOURCE_ROOT; };
 		E2BFE3C34897B93D52372A25 /* VisionBillReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisionBillReader.swift; sourceTree = "<group>"; };
+		E6552D4F57813CADF23ED86F /* fake-itemized-bill.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "fake-itemized-bill.png"; sourceTree = "<group>"; };
 		F21933C8A92E6BDB4E12C82F /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		F4F46D587C0512CF1B692AFA /* MarshalUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = MarshalUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -76,6 +82,16 @@
 			path = Packages;
 			sourceTree = "<group>";
 		};
+		7D83A530F74A25B6E94FDA25 /* SampleBills */ = {
+			isa = PBXGroup;
+			children = (
+				0790A4238F8FDDCB36BA975B /* fake-eob.png */,
+				E6552D4F57813CADF23ED86F /* fake-itemized-bill.png */,
+				8C74014B737255C8FF6B4436 /* README.md */,
+			);
+			path = SampleBills;
+			sourceTree = "<group>";
+		};
 		9FE9D276E36C7099F5263272 /* Marshal */ = {
 			isa = PBXGroup;
 			children = (
@@ -89,6 +105,7 @@
 				C7AE1CE695C3994E88E7603D /* Screens.swift */,
 				723F5D6B26D48EDE2E08CB07 /* Theme.swift */,
 				E2BFE3C34897B93D52372A25 /* VisionBillReader.swift */,
+				7D83A530F74A25B6E94FDA25 /* SampleBills */,
 			);
 			path = Marshal;
 			sourceTree = "<group>";
@@ -213,6 +230,9 @@
 			buildActionMask = 2147483647;
 			files = (
 				2447567E7E3CE26F2121EE30 /* Assets.xcassets in Resources */,
+				0390EE2A923CC7DF2BDBDF55 /* README.md in Resources */,
+				C4E936B47C2730EFBA909626 /* fake-eob.png in Resources */,
+				FA1896D7E1F80453058B5052 /* fake-itemized-bill.png in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

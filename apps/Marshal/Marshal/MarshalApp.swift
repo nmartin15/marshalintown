@@ -74,8 +74,12 @@ struct RootView: View {
   @ViewBuilder
   private var content: some View {
     switch model.screen {
+    case .onboarding:
+      OnboardingScreen(model: model)
     case .capture:
       CaptureScreen(model: model)
+    case .caseHome(let caseId, _, let isSample):
+      CaseHomeScreen(model: model, caseId: caseId, isSample: isSample)
     case .preview(let photo, let append):
       PreviewScreen(
         photo: photo,
@@ -132,7 +136,7 @@ struct RootView: View {
         model: model,
         caseId: {
           switch returnTo {
-          case .results(let caseId, _, _), .review(let caseId, _, _):
+          case .results(let caseId, _, _), .review(let caseId, _, _), .caseHome(let caseId, _, _):
             return caseId
           default:
             return nil
@@ -145,6 +149,8 @@ struct RootView: View {
           model.screen = .capture
         case .saved(let pages):
           model.screen = .saved(pages)
+        case .caseHome(let caseId, let token, let isSample):
+          model.screen = .caseHome(caseId: caseId, libraryToken: token, isSample: isSample)
         case .review(let caseId, let token, let isSample):
           model.screen = .review(caseId: caseId, libraryToken: token, isSample: isSample)
         case .results(let caseId, let token, let isSample):

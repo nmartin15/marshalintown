@@ -22,6 +22,8 @@ targets:
       - path: Marshal
     resources:
       - path: Marshal/Assets.xcassets
+      - path: Marshal/SampleBills
+        type: folder
     dependencies:
       - package: MarshalRecords
       - package: MarshalAnalyze

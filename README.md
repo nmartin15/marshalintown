@@ -14,9 +14,13 @@ Open [`apps/Marshal/Marshal.xcodeproj`](apps/Marshal) in Xcode 16+, pick an iPho
 
 ### 2. Fastest path — sample bill
 
-On the home screen, tap **See a sample** → **Continue** → **See the letters**. That exercises findings, next steps, and drafts without the camera.
+First launch may ask for state / household / coverage; tap **Skip for now** if you want. On the home screen, tap **See a sample** → **Continue** → **See the letters**. That exercises findings, next steps, and drafts without the camera. **Back** opens a thin case home (documents + jump to findings).
 
-### 3. Fake bill recipe (camera / Vision path)
+### 3. Bundled fake photos (Vision path, no inventing)
+
+Repo copies live under [`docs/sample-bills/`](docs/sample-bills) and ship in the app as [`apps/Marshal/Marshal/SampleBills/`](apps/Marshal/Marshal/SampleBills). On the home screen, tap **Use sample photos** → **That's the whole bill** / **Read on this phone** → check lines → continue. Optional: photograph `fake-eob.png` later via **Add a later envelope**.
+
+### 4. Fake bill recipe (camera / invent your own)
 
 Make a pretend hospital statement. Notes, Pages, Google Docs, or a text file is enough. Use invented names only.
 
@@ -49,7 +53,7 @@ In the app:
 
 Tips that help Vision: high contrast, one page per photo, codes and money in clear columns, dollars with cents (`450.00`).
 
-### 4. If you ever use a real bill
+### 5. If you ever use a real bill
 
 Only on your own phone. Do not commit photos, exports, or account numbers. Do not paste real bills into GitHub issues or PRs. Leave optional cloud layout OCR off unless you accept that those pages leave the device (each send is logged as a disclosure).
 

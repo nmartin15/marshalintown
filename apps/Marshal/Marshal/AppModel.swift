@@ -38,7 +38,9 @@ struct LetterPage: Identifiable, Equatable {
 }
 
 enum Screen: Equatable {
+  case onboarding
   case capture
+  case caseHome(caseId: String, libraryToken: UUID, isSample: Bool)
   case preview(CapturedPhoto, append: BillPages?)
   case previewEnvelope(CapturedPhoto, EnvelopeTarget)
   case chooseEnvelope(caseId: String, isSample: Bool)
@@ -53,8 +55,22 @@ enum Screen: Equatable {
   enum ReturnTarget: Equatable {
     case capture
     case saved(BillPages)
+    case caseHome(caseId: String, libraryToken: UUID, isSample: Bool)
     case review(caseId: String, libraryToken: UUID, isSample: Bool)
     case results(caseId: String, libraryToken: UUID, isSample: Bool)
+  }
+}
+
+enum AppPreferences {
+  static let didCompleteProfileSetup = "MarshalDidCompleteProfileSetup"
+
+  static var needsOnboarding: Bool {
+    if ProcessInfo.processInfo.arguments.contains("-MarshalSkipOnboarding") { return false }
+    return !UserDefaults.standard.bool(forKey: didCompleteProfileSetup)
+  }
+
+  static func markOnboardingDone() {
+    UserDefaults.standard.set(true, forKey: didCompleteProfileSetup)
   }
 }
 
@@ -87,6 +103,32 @@ final class AppModel: ObservableObject {
 
   func bootstrap() async {
     await session.loadOrCreate()
+    if AppPreferences.needsOnboarding {
+      screen = .onboarding
+    }
+  }
+
+  func skipOnboarding() {
+    AppPreferences.markOnboardingDone()
+    screen = .capture
+  }
+
+  func saveOnboardingProfile(state: String, householdSize: Int, coverage: CoverageKind) async {
+    errorMessage = nil
+    do {
+      let library = try await session.ensureLibrary()
+      try await library.setProfile(
+        HouseholdProfile(
+          state: state.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty ?? "WA",
+          householdSize: householdSize,
+          coverage: coverage
+        )
+      )
+      AppPreferences.markOnboardingDone()
+      screen = .capture
+    } catch {
+      errorMessage = error.localizedDescription
+    }
   }
 
   func openSample() async {
@@ -104,6 +146,51 @@ final class AppModel: ObservableObject {
     } catch {
       errorMessage = error.localizedDescription
     }
+  }
+
+  func useBundledSamplePhotos() async {
+    errorMessage = nil
+    isBusy = true
+    defer { isBusy = false }
+    do {
+      guard let billData = bundledSampleData(name: "fake-itemized-bill") else {
+        throw ArchiveError("The sample bill photo is missing from this build.")
+      }
+      let previewURL = try session.savePhotoPreview(billData)
+      let library = try await session.ensureLibrary()
+      let added = try await library.addDocument(
+        kind: .itemizedBill,
+        filename: "fake-itemized-bill.png",
+        mime: "image/png",
+        bytes: billData,
+        episode: Episode(
+          providerName: "Northwater Hospital",
+          facilityName: "Northwater Hospital",
+          accountRef: "A-100",
+          serviceStart: "2026-03-02",
+          serviceEnd: "2026-03-02",
+          zip: "98101",
+          facilityKind: .hospital
+        )
+      )
+      resultsLibrary = library
+      screen = .saved(
+        BillPages(
+          caseId: added.caseId,
+          documentId: added.document.id,
+          pageCount: 1,
+          photoURL: previewURL,
+          isSample: false
+        )
+      )
+    } catch {
+      errorMessage = error.localizedDescription
+    }
+  }
+
+  func openCaseHome(caseId: String, isSample: Bool) {
+    resultsToken = UUID()
+    screen = .caseHome(caseId: caseId, libraryToken: resultsToken, isSample: isSample)
   }
 
   func keepPhoto(_ photo: CapturedPhoto, append: BillPages?) async {
@@ -411,11 +498,32 @@ final class AppModel: ObservableObject {
       }
       resultsLibrary = library
       resultsToken = UUID()
-      let view = try await library.project(caseId: caseId)
-      if view.runs.isEmpty {
-        screen = .review(caseId: caseId, libraryToken: resultsToken, isSample: false)
+      screen = .caseHome(caseId: caseId, libraryToken: resultsToken, isSample: false)
+    } catch {
+      errorMessage = error.localizedDescription
+    }
+  }
+
+  func continueFromCaseHome(caseId: String, isSample: Bool) async {
+    errorMessage = nil
+    do {
+      let library: Library
+      if let resultsLibrary {
+        library = resultsLibrary
       } else {
-        screen = .results(caseId: caseId, libraryToken: resultsToken, isSample: false)
+        library = try await session.ensureLibrary()
+        resultsLibrary = library
+      }
+      let view = try await library.project(caseId: caseId)
+      resultsToken = UUID()
+      if view.runs.isEmpty {
+        if view.lines.isEmpty {
+          errorMessage = "This case has pages, but no lines yet. Photograph a bill or use the sample photos."
+          return
+        }
+        screen = .review(caseId: caseId, libraryToken: resultsToken, isSample: isSample)
+      } else {
+        screen = .results(caseId: caseId, libraryToken: resultsToken, isSample: isSample)
       }
     } catch {
       errorMessage = error.localizedDescription
@@ -642,7 +750,7 @@ final class AppModel: ObservableObject {
   private var currentIsSample: Bool {
     switch screen {
     case .review(_, _, let isSample), .results(_, _, let isSample), .chooseEnvelope(_, let isSample),
-         .facts(_, _, let isSample), .match(_, _, let isSample):
+         .facts(_, _, let isSample), .match(_, _, let isSample), .caseHome(_, _, let isSample):
       return isSample
     case .saved(let pages):
       return pages.isSample
@@ -650,6 +758,17 @@ final class AppModel: ObservableObject {
       return false
     }
   }
+}
+
+private func bundledSampleData(name: String) -> Data? {
+  let candidates = [
+    Bundle.main.url(forResource: name, withExtension: "png", subdirectory: "SampleBills"),
+    Bundle.main.url(forResource: name, withExtension: "png"),
+  ]
+  for url in candidates {
+    if let url, let data = try? Data(contentsOf: url) { return data }
+  }
+  return nil
 }
 
 private extension String {

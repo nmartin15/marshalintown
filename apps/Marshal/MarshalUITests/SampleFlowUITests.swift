@@ -3,10 +3,12 @@ import XCTest
 final class SampleFlowUITests: XCTestCase {
   func testSeeASampleShowsResults() throws {
     let app = XCUIApplication()
+    app.launchArguments = ["-MarshalSkipOnboarding"]
     app.launch()
 
     XCTAssertTrue(app.buttons["Export archive"].waitForExistence(timeout: 5))
     XCTAssertTrue(app.buttons["Import archive"].exists)
+    XCTAssertTrue(app.buttons["Use sample photos"].exists)
 
     let sample = app.buttons["See a sample"]
     XCTAssertTrue(sample.waitForExistence(timeout: 5))
@@ -25,5 +27,9 @@ final class SampleFlowUITests: XCTestCase {
     XCTAssertTrue(app.staticTexts["Next steps"].waitForExistence(timeout: 2))
     XCTAssertTrue(app.buttons["Add facts"].exists)
     XCTAssertTrue(app.buttons["Add a later envelope"].exists)
+
+    app.buttons["Back"].tap()
+    XCTAssertTrue(app.staticTexts["Your case"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.buttons["See findings"].exists)
   }
 }
