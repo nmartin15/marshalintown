@@ -24,5 +24,7 @@ Current build:
 - Later envelopes (itemized, EOB, statement, denial, other) attach to the same case and re-run checks
 - Facts entry for coverage, visit, good faith estimate, and denial details
 - Next-step cards for itemized / charity / dispute / GFE / surprise-bill / appeal (says when a letter is not ready)
+- Bill↔EOB line matching when an explanation of benefits is on the case
+- Export / import the local archive as JSON (optional passphrase)
 
 Vendor layout-OCR (Azure/Textract/Document AI) is still future work.

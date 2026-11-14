@@ -57,4 +57,27 @@ final class ArchiveSession: ObservableObject {
     let url = photoDir.appendingPathComponent("last.jpg")
     lastPhotoURL = FileManager.default.fileExists(atPath: url.path) ? url : nil
   }
+
+  func exportBundleFile(passphrase: String?) async throws -> URL {
+    let library = try await ensureLibrary()
+    let bundle = try await library.exportBundle(passphrase: passphrase)
+    let data = try encodeArchiveBundle(bundle)
+    let url = FileManager.default.temporaryDirectory
+      .appendingPathComponent("marshal-archive-\(UUID().uuidString.prefix(8)).json")
+    try data.write(to: url, options: .atomic)
+    return url
+  }
+
+  func importBundleFile(url: URL, passphrase: String?) async throws {
+    let accessed = url.startAccessingSecurityScopedResource()
+    defer {
+      if accessed { url.stopAccessingSecurityScopedResource() }
+    }
+    let data = try Data(contentsOf: url)
+    let bundle = try decodeArchiveBundle(data)
+    try await store.clearAll()
+    try await importBundle(bundle, store: store, passphrase: passphrase)
+    library = try await Library.open(store: store)
+    refreshLastPhoto()
+  }
 }

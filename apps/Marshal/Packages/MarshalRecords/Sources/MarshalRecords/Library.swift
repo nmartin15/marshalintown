@@ -363,6 +363,28 @@ public final class Library: @unchecked Sendable {
     try await store.readBytes(path)
   }
 
+  public func exportBundle(passphrase: String? = nil) async throws -> ArchiveBundle {
+    try await activity("exportBundle")
+    return try await MarshalRecords.exportBundle(store: store, passphrase: passphrase)
+  }
+
+  public func replaceWithBundle(_ bundle: ArchiveBundle, passphrase: String? = nil) async throws {
+    try await store.clearAll()
+    try await importBundle(bundle, store: store, passphrase: passphrase)
+    try await activity("importBundle")
+  }
+
+  public static func importLibrary(
+    bundle: ArchiveBundle,
+    store: any ArchiveStore,
+    passphrase: String? = nil,
+    now: (@Sendable () -> String)? = nil,
+    id: (@Sendable () -> String)? = nil
+  ) async throws -> Library {
+    try await importBundle(bundle, store: store, passphrase: passphrase)
+    return try await open(store: store, now: now, id: id)
+  }
+
   private func createCase(episode: Episode = Episode()) async throws -> CaseRecord {
     let stamp = now()
     let record = CaseRecord(id: id(), createdAt: stamp, updatedAt: stamp, episode: episode)

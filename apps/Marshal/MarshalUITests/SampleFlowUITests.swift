@@ -5,6 +5,9 @@ final class SampleFlowUITests: XCTestCase {
     let app = XCUIApplication()
     app.launch()
 
+    XCTAssertTrue(app.buttons["Export archive"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.buttons["Import archive"].exists)
+
     let sample = app.buttons["See a sample"]
     XCTAssertTrue(sample.waitForExistence(timeout: 5))
     sample.tap()

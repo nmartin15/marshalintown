@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 import UIKit
 
 @main
@@ -9,6 +10,16 @@ struct MarshalApp: App {
     WindowGroup {
       RootView(model: model)
         .task { await model.bootstrap() }
+        .fileImporter(
+          isPresented: $model.showImporter,
+          allowedContentTypes: [.json, .data],
+          allowsMultipleSelection: false
+        ) { result in
+          guard case .success(let urls) = result, let url = urls.first else { return }
+          let passphrase = model.pendingImportPassphrase
+          model.pendingImportPassphrase = nil
+          Task { await model.importArchive(url: url, passphrase: passphrase) }
+        }
         .fullScreenCover(isPresented: $model.showCamera) {
           CameraPicker(
             source: UIImagePickerController.isSourceTypeAvailable(.camera) ? .camera : .photoLibrary,
@@ -94,6 +105,8 @@ struct RootView: View {
       ChooseEnvelopeScreen(model: model, caseId: caseId, isSample: isSample)
     case .facts(let caseId, _, let isSample):
       FactsScreen(model: model, caseId: caseId, isSample: isSample)
+    case .match(let caseId, _, let isSample):
+      MatchScreen(model: model, caseId: caseId, isSample: isSample)
     case .saved(let pages):
       SavedScreen(
         pages: pages,

@@ -28,6 +28,8 @@ The archive format, the commands that change it, and the first analyzers:
 - an itemized-bill letter and a charity-care application request
 - a letter that names a specific charge, and a call card with the same facts
 - next-step cards for good faith estimate, surprise-bill inquiry, and insurer appeal when the facts support them
+- bill to explanation-of-benefits line matching
+- passphrase export and import of the local archive bundle
 
 The patient path, including how long each step takes without Marshal and with it, is [docs/hospital-bill-flow.md](docs/hospital-bill-flow.md).
 

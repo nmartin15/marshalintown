@@ -5,6 +5,11 @@ import UIKit
 
 struct CaptureScreen: View {
   @ObservedObject var model: AppModel
+  @State private var showExport = false
+  @State private var showImport = false
+  @State private var passphrase = ""
+  @State private var exportURL: URL?
+  @State private var showShare = false
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
@@ -61,6 +66,18 @@ struct CaptureScreen: View {
       .frame(maxWidth: .infinity)
       .padding(.top, 12)
 
+      Button("Export archive") { showExport = true }
+        .font(.system(size: 16, weight: .semibold))
+        .foregroundStyle(Color(white: 0.64))
+        .frame(maxWidth: .infinity)
+        .padding(.top, 12)
+
+      Button("Import archive") { showImport = true }
+        .font(.system(size: 16, weight: .semibold))
+        .foregroundStyle(Color(white: 0.64))
+        .frame(maxWidth: .infinity)
+        .padding(.top, 12)
+
       if let url = model.session.lastPhotoURL {
         Button("Your last photo") {
           model.screen = .saved(
@@ -83,7 +100,55 @@ struct CaptureScreen: View {
     }
     .padding(.horizontal, 28)
     .background(MarshalTheme.desk.ignoresSafeArea())
+    .alert("Export archive", isPresented: $showExport) {
+      SecureField("Passphrase (optional)", text: $passphrase)
+      Button("Export") {
+        Task {
+          if let url = await model.exportArchive(passphrase: passphrase.nilIfEmpty) {
+            exportURL = url
+            showShare = true
+          }
+          passphrase = ""
+        }
+      }
+      Button("Cancel", role: .cancel) { passphrase = "" }
+    } message: {
+      Text("A passphrase encrypts the copy. Marshal cannot recover it.")
+    }
+    .alert("Import archive", isPresented: $showImport) {
+      SecureField("Passphrase if encrypted", text: $passphrase)
+      Button("Choose file") {
+        model.pendingImportPassphrase = passphrase.nilIfEmpty
+        passphrase = ""
+        model.showImporter = true
+      }
+      Button("Cancel", role: .cancel) { passphrase = "" }
+    } message: {
+      Text("This replaces the archive on this phone.")
+    }
+    .sheet(isPresented: $showShare) {
+      if let exportURL {
+        ActivityView(url: exportURL)
+      }
+    }
   }
+}
+
+private extension String {
+  var nilIfEmpty: String? {
+    let trimmed = trimmingCharacters(in: .whitespacesAndNewlines)
+    return trimmed.isEmpty ? nil : trimmed
+  }
+}
+
+struct ActivityView: UIViewControllerRepresentable {
+  let url: URL
+
+  func makeUIViewController(context: Context) -> UIActivityViewController {
+    UIActivityViewController(activityItems: [url], applicationActivities: nil)
+  }
+
+  func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
 }
 
 struct PreviewScreen: View {
@@ -588,6 +653,17 @@ struct ResultsScreen: View {
         .padding(.vertical, 14)
         .overlay(Capsule().stroke(Color(white: 0.75), lineWidth: 1))
 
+        if !eobLines(in: view).isEmpty {
+          Button("Match EOB lines") {
+            model.screen = .match(caseId: caseId, libraryToken: model.resultsToken, isSample: isSample)
+          }
+          .font(.system(size: 16, weight: .bold))
+          .foregroundStyle(MarshalTheme.ink)
+          .frame(maxWidth: .infinity)
+          .padding(.vertical, 14)
+          .overlay(Capsule().stroke(Color(white: 0.75), lineWidth: 1))
+        }
+
         Button("Add a later envelope") {
           model.screen = .chooseEnvelope(caseId: caseId, isSample: isSample)
         }
@@ -745,6 +821,132 @@ struct NextStepCard: View {
       step.letterReady ? MarshalTheme.goodWash : MarshalTheme.quietWash,
       in: RoundedRectangle(cornerRadius: 20, style: .continuous)
     )
+  }
+}
+
+struct MatchScreen: View {
+  @ObservedObject var model: AppModel
+  let caseId: String
+  let isSample: Bool
+  @State private var view: CaseView?
+
+  var body: some View {
+    Group {
+      if let view {
+        matchBody(view: view)
+      } else {
+        Text("Loading lines…")
+          .font(.system(size: 18))
+          .foregroundStyle(MarshalTheme.muted)
+          .frame(maxWidth: .infinity, maxHeight: .infinity)
+          .background(MarshalTheme.paper.ignoresSafeArea())
+      }
+    }
+    .task(id: "\(caseId)-\(model.resultsToken)") {
+      guard let library = model.resultsLibrary else { return }
+      view = try? await library.project(caseId: caseId)
+    }
+  }
+
+  @ViewBuilder
+  private func matchBody(view: CaseView) -> some View {
+    let proposals = proposeLineMatches(view)
+    let bills = billLines(in: view)
+    let eobs = eobLines(in: view)
+    VStack(spacing: 0) {
+      HStack {
+        Button("Back") {
+          model.screen = .results(caseId: caseId, libraryToken: model.resultsToken, isSample: isSample)
+        }
+        .font(.system(size: 16, weight: .bold))
+        .foregroundStyle(MarshalTheme.ink)
+        Spacer()
+        Text("Match lines")
+          .font(.system(size: 18, weight: .bold))
+        Spacer()
+        Color.clear.frame(width: 40)
+      }
+      .padding(.horizontal, 18)
+      .padding(.top, 18)
+      .padding(.bottom, 8)
+
+      ScrollView {
+        VStack(alignment: .leading, spacing: 12) {
+          Text("Pair each bill charge with the same line on the explanation of benefits. High-confidence pairs use the same code and date.")
+            .font(.system(size: 17))
+            .foregroundStyle(MarshalTheme.ink.opacity(0.9))
+
+          if !proposals.filter({ $0.confidence == .high }).isEmpty {
+            Button("Accept clear matches") {
+              Task { await model.applyHighConfidenceMatches(caseId: caseId) }
+            }
+            .font(.system(size: 16, weight: .bold))
+            .foregroundStyle(MarshalTheme.white)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 14)
+            .background(MarshalTheme.ink, in: Capsule())
+          }
+
+          ForEach(bills, id: \.id) { bill in
+            let recorded = recordedEobMatch(billLineId: bill.id, assertions: view.assertions)
+            let proposal = proposals.first { $0.billLineId == bill.id }
+            VStack(alignment: .leading, spacing: 8) {
+              Text("Bill line \(bill.lineNumber)")
+                .font(.system(size: 13, weight: .bold))
+                .foregroundStyle(MarshalTheme.muted)
+              Text(bill.code?.value ?? "No code")
+                .font(.system(size: 22, weight: .bold))
+              Text(bill.billedCents.map(formatCents) ?? "No amount")
+                .font(.system(size: 17, weight: .semibold))
+              if let recorded, let eob = eobs.first(where: { $0.id == recorded }) {
+                Text("Matched to EOB line \(eob.lineNumber)")
+                  .font(.system(size: 15, weight: .semibold))
+                  .foregroundStyle(MarshalTheme.good)
+              } else if let proposal {
+                Text(proposal.reason)
+                  .font(.system(size: 15))
+                  .foregroundStyle(Color(white: 0.2))
+                Button("Match to EOB line \(eobs.first(where: { $0.id == proposal.eobLineId })?.lineNumber ?? 0)") {
+                  Task {
+                    await model.applyLineMatch(
+                      caseId: caseId,
+                      billLineId: proposal.billLineId,
+                      eobLineId: proposal.eobLineId
+                    )
+                  }
+                }
+                .font(.system(size: 15, weight: .bold))
+                .foregroundStyle(MarshalTheme.ink)
+              } else {
+                Text("No automatic pair yet.")
+                  .font(.system(size: 15))
+                  .foregroundStyle(MarshalTheme.muted)
+              }
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(MarshalTheme.white, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+          }
+        }
+        .padding(.horizontal, 18)
+        .padding(.bottom, 140)
+      }
+
+      Button {
+        Task { await model.finishReview(caseId: caseId, isSample: isSample) }
+      } label: {
+        Text(model.isBusy ? "Checking…" : "Save matches and check again")
+          .font(.system(size: 17, weight: .bold))
+          .foregroundStyle(MarshalTheme.white)
+          .frame(maxWidth: .infinity)
+          .padding(.vertical, 16)
+          .background(MarshalTheme.ink, in: Capsule())
+      }
+      .disabled(model.isBusy)
+      .padding(.horizontal, 18)
+      .padding(.bottom, 18)
+    }
+    .background(MarshalTheme.paper.ignoresSafeArea())
   }
 }
 

@@ -43,6 +43,7 @@ enum Screen: Equatable {
   case previewEnvelope(CapturedPhoto, EnvelopeTarget)
   case chooseEnvelope(caseId: String, isSample: Bool)
   case facts(caseId: String, libraryToken: UUID, isSample: Bool)
+  case match(caseId: String, libraryToken: UUID, isSample: Bool)
   case saved(BillPages)
   case reading(BillPages)
   case review(caseId: String, libraryToken: UUID, isSample: Bool)
@@ -62,6 +63,8 @@ final class AppModel: ObservableObject {
   @Published var screen: Screen = .capture
   @Published var errorMessage: String?
   @Published var showCamera = false
+  @Published var showImporter = false
+  @Published var pendingImportPassphrase: String?
   @Published var pendingEnvelope: EnvelopeTarget?
   @Published var resultsLibrary: Library?
   @Published var resultsToken = UUID()
@@ -509,6 +512,76 @@ final class AppModel: ObservableObject {
     }
   }
 
+  func applyLineMatch(caseId: String, billLineId: String, eobLineId: String) async {
+    errorMessage = nil
+    guard let library = resultsLibrary else { return }
+    do {
+      _ = try await library.assertFact(
+        caseId: caseId,
+        key: lineMatchAssertionKey(billLineId: billLineId),
+        value: .string(eobLineId)
+      )
+      resultsToken = UUID()
+      if case .match = screen {
+        screen = .match(caseId: caseId, libraryToken: resultsToken, isSample: currentIsSample)
+      }
+    } catch {
+      errorMessage = error.localizedDescription
+    }
+  }
+
+  func applyHighConfidenceMatches(caseId: String) async {
+    errorMessage = nil
+    guard let library = resultsLibrary else { return }
+    do {
+      let view = try await library.project(caseId: caseId)
+      for proposal in proposeLineMatches(view) where proposal.confidence == .high {
+        if recordedEobMatch(billLineId: proposal.billLineId, assertions: view.assertions) != nil { continue }
+        _ = try await library.assertFact(
+          caseId: caseId,
+          key: lineMatchAssertionKey(billLineId: proposal.billLineId),
+          value: .string(proposal.eobLineId)
+        )
+      }
+      resultsToken = UUID()
+      if case .match = screen {
+        screen = .match(caseId: caseId, libraryToken: resultsToken, isSample: currentIsSample)
+      }
+    } catch {
+      errorMessage = error.localizedDescription
+    }
+  }
+
+  func exportArchive(passphrase: String?) async -> URL? {
+    errorMessage = nil
+    isBusy = true
+    defer { isBusy = false }
+    do {
+      return try await session.exportBundleFile(passphrase: passphrase)
+    } catch {
+      errorMessage = error.localizedDescription
+      return nil
+    }
+  }
+
+  func importArchive(url: URL, passphrase: String?) async {
+    errorMessage = nil
+    isBusy = true
+    defer { isBusy = false }
+    do {
+      try await session.importBundleFile(url: url, passphrase: passphrase)
+      resultsLibrary = session.library
+      resultsToken = UUID()
+      if let caseId = try await session.library?.listCaseIds().last {
+        screen = .results(caseId: caseId, libraryToken: resultsToken, isSample: false)
+      } else {
+        screen = .capture
+      }
+    } catch {
+      errorMessage = error.localizedDescription
+    }
+  }
+
   private func reanalyze(caseId: String, isSample: Bool) async {
     errorMessage = nil
     isBusy = true
@@ -520,6 +593,15 @@ final class AppModel: ObservableObject {
       } else {
         library = try await session.ensureLibrary()
         resultsLibrary = library
+      }
+      let view = try await library.project(caseId: caseId)
+      for proposal in proposeLineMatches(view) where proposal.confidence == .high {
+        if recordedEobMatch(billLineId: proposal.billLineId, assertions: view.assertions) != nil { continue }
+        _ = try await library.assertFact(
+          caseId: caseId,
+          key: lineMatchAssertionKey(billLineId: proposal.billLineId),
+          value: .string(proposal.eobLineId)
+        )
       }
       _ = try await analyzeCase(
         library: library,
@@ -536,7 +618,7 @@ final class AppModel: ObservableObject {
   private var currentIsSample: Bool {
     switch screen {
     case .review(_, _, let isSample), .results(_, _, let isSample), .chooseEnvelope(_, let isSample),
-         .facts(_, _, let isSample):
+         .facts(_, _, let isSample), .match(_, _, let isSample):
       return isSample
     case .saved(let pages):
       return pages.isSample
@@ -580,5 +662,6 @@ private func photoAnalyzers() -> [any Analyzer] {
     MedicareAnalyzer(schedule: sampleSchedule),
     CharityCareAnalyzer(directory: demoDirectory),
     FederalAnalyzer(),
+    EobMatchAnalyzer(),
   ]
 }

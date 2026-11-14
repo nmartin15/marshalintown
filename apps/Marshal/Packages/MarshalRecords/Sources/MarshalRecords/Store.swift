@@ -8,6 +8,14 @@ public protocol ArchiveStore: Sendable {
   func delete(_ path: String) async throws
 }
 
+public extension ArchiveStore {
+  func clearAll() async throws {
+    for path in try await list("") {
+      try await delete(path)
+    }
+  }
+}
+
 public actor MemoryStore: ArchiveStore {
   private var files: [String: Data] = [:]
 

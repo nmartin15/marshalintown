@@ -67,6 +67,7 @@ public func demoAnalyzers() -> [any Analyzer] {
     MedicareAnalyzer(schedule: sampleSchedule),
     CharityCareAnalyzer(directory: demoDirectory),
     FederalAnalyzer(),
+    EobMatchAnalyzer(),
   ]
 }
 

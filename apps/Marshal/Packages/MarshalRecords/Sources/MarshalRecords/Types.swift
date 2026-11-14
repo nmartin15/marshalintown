@@ -456,6 +456,40 @@ public struct LineItem: Codable, Sendable, Equatable {
   public var confidence: Confidence
   public var provenance: Provenance?
   public var reads: [FieldRead]?
+
+  public init(
+    id: String,
+    documentId: String,
+    extractionId: String,
+    lineNumber: Int,
+    dateOfService: String? = nil,
+    code: CodeRef? = nil,
+    descriptionFromBill: String? = nil,
+    units: Double? = nil,
+    billedCents: Cents? = nil,
+    allowedCents: Cents? = nil,
+    insurancePaidCents: Cents? = nil,
+    patientResponsibilityCents: Cents? = nil,
+    confidence: Confidence = .high,
+    provenance: Provenance? = nil,
+    reads: [FieldRead]? = nil
+  ) {
+    self.id = id
+    self.documentId = documentId
+    self.extractionId = extractionId
+    self.lineNumber = lineNumber
+    self.dateOfService = dateOfService
+    self.code = code
+    self.descriptionFromBill = descriptionFromBill
+    self.units = units
+    self.billedCents = billedCents
+    self.allowedCents = allowedCents
+    self.insurancePaidCents = insurancePaidCents
+    self.patientResponsibilityCents = patientResponsibilityCents
+    self.confidence = confidence
+    self.provenance = provenance
+    self.reads = reads
+  }
 }
 
 public struct LineDraft: Sendable, Equatable {

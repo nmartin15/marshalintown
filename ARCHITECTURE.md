@@ -103,7 +103,7 @@ A single vision-model call that returns JSON is not this path. It can drop a dig
 
 1. Classify each page.
 2. Extract lines with the raw text and the box. The patient can correct them.
-3. Match a bill line to an explanation-of-benefits line. The field exists as a future assertion. The matcher is not built yet.
+3. Match a bill line to an explanation-of-benefits line. High-confidence pairs (same code and date) are written as `lineMatch:{billLineId}` assertions. The patient can confirm or change pairs on the match screen.
 4. Run analyzers. Each one returns findings, benchmarks, protections, deadlines, or the facts it still needs.
 5. Offer a next step only when the facts support it. A summary bill can request an itemized bill. It cannot draft an insurer appeal.
 6. Draft a letter from one run. Keep the patient's edits.
@@ -135,6 +135,7 @@ Built now:
 - Medicare Physician Fee Schedule comparison, when a fee file is loaded
 - Washington charity care screening
 - No Surprises Act screening
+- bill to explanation-of-benefits line matching, including unmatched lines and amount gaps on matched pairs
 
 A finding has a severity (`info`, `review`, `likely_error`), a confidence, evidence, citations, and the action kinds it supports. `possibleErrorCents` is set only for a concrete billing error such as a duplicate line. A gap versus Medicare is not an error dollar. Charity care is not an error dollar.
 
