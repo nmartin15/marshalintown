@@ -1,0 +1,472 @@
+import MarshalAnalyze
+import MarshalRecords
+import SwiftUI
+import UIKit
+
+struct CaptureScreen: View {
+  @ObservedObject var model: AppModel
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      Text("MARSHAL")
+        .font(.system(size: 13, weight: .bold, design: .default))
+        .tracking(2.4)
+        .foregroundStyle(MarshalTheme.lime)
+        .padding(.top, 8)
+
+      Text("Photograph\nyour bill.")
+        .font(.system(size: 52, weight: .bold))
+        .foregroundStyle(MarshalTheme.white)
+        .padding(.top, 18)
+
+      Text("One page at a time. It stays on this phone.")
+        .font(.system(size: 18))
+        .foregroundStyle(Color(white: 0.78))
+        .padding(.top, 16)
+
+      Spacer()
+
+      Button {
+        model.showCamera = true
+      } label: {
+        ZStack {
+          Circle()
+            .fill(MarshalTheme.lime)
+            .frame(width: 96, height: 96)
+          CameraGlyph()
+        }
+      }
+      .frame(maxWidth: .infinity)
+      .accessibilityLabel("Take photo")
+
+      Text("Take photo")
+        .font(.system(size: 16, weight: .semibold))
+        .foregroundStyle(MarshalTheme.white)
+        .frame(maxWidth: .infinity)
+        .padding(.top, 14)
+
+      Button("See a sample") {
+        Task { await model.openSample() }
+      }
+      .font(.system(size: 16, weight: .semibold))
+      .foregroundStyle(Color(white: 0.64))
+      .frame(maxWidth: .infinity)
+      .padding(.top, 22)
+
+      if let url = model.session.lastPhotoURL {
+        Button("Your last photo") {
+          model.screen = .saved(
+            BillPages(caseId: "", documentId: "", pageCount: 1, photoURL: url)
+          )
+        }
+        .font(.system(size: 16, weight: .semibold))
+        .foregroundStyle(Color(white: 0.64))
+        .frame(maxWidth: .infinity)
+        .padding(.top, 12)
+      }
+
+      Text("Educational. Not legal, medical, or financial advice.")
+        .font(.system(size: 13))
+        .foregroundStyle(Color(white: 0.54))
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+        .padding(.top, 28)
+        .padding(.bottom, 8)
+    }
+    .padding(.horizontal, 28)
+    .background(MarshalTheme.desk.ignoresSafeArea())
+  }
+}
+
+struct PreviewScreen: View {
+  let photo: CapturedPhoto
+  let onUse: () -> Void
+  let onRetake: () -> Void
+
+  var body: some View {
+    VStack(spacing: 0) {
+      Image(uiImage: photo.preview)
+        .resizable()
+        .scaledToFill()
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .clipped()
+
+      VStack(spacing: 10) {
+        Button(action: onUse) {
+          Text("Use this photo")
+            .font(.system(size: 17, weight: .bold))
+            .foregroundStyle(MarshalTheme.ink)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 16)
+            .background(MarshalTheme.lime, in: Capsule())
+        }
+        Button(action: onRetake) {
+          Text("Retake")
+            .font(.system(size: 17, weight: .bold))
+            .foregroundStyle(MarshalTheme.white)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 16)
+            .overlay(Capsule().stroke(Color(white: 0.23), lineWidth: 1))
+        }
+      }
+      .padding(.horizontal, 18)
+      .padding(.top, 12)
+      .padding(.bottom, 22)
+      .background(MarshalTheme.desk)
+    }
+    .background(MarshalTheme.desk.ignoresSafeArea())
+  }
+}
+
+struct SavedScreen: View {
+  let pages: BillPages
+  let canAdd: Bool
+  let onAdd: () -> Void
+  let onLetter: () -> Void
+  let onHome: () -> Void
+
+  var body: some View {
+    VStack(spacing: 0) {
+      HStack {
+        Button("Back", action: onHome)
+          .font(.system(size: 16, weight: .bold))
+          .foregroundStyle(MarshalTheme.ink)
+        Spacer()
+      }
+      .padding(.horizontal, 18)
+      .padding(.top, 18)
+      .padding(.bottom, 8)
+
+      ScrollView {
+        VStack(alignment: .leading, spacing: 14) {
+          if let image = UIImage(contentsOfFile: pages.photoURL.path) {
+            Image(uiImage: image)
+              .resizable()
+              .scaledToFill()
+              .frame(maxWidth: .infinity)
+              .frame(height: 280)
+              .clipped()
+              .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+          }
+
+          Text(pages.pageCount == 1 ? "Page 1 is on this phone." : "\(pages.pageCount) pages are on this phone.")
+            .font(.system(size: 36, weight: .bold))
+            .foregroundStyle(MarshalTheme.ink)
+
+          Text(
+            canAdd
+              ? "A hospital bill is usually a stack. Add the next page, including the itemized charges. Stop when the whole bill is here."
+              : "This photo is still on this phone."
+          )
+          .font(.system(size: 18))
+          .foregroundStyle(MarshalTheme.ink.opacity(0.9))
+        }
+        .padding(.horizontal, 18)
+        .padding(.bottom, 160)
+      }
+
+      VStack(spacing: 10) {
+        if canAdd {
+          Button("Add another page", action: onAdd)
+            .font(.system(size: 17, weight: .bold))
+            .foregroundStyle(MarshalTheme.white)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 16)
+            .background(MarshalTheme.ink, in: Capsule())
+        }
+        Button("That's the whole bill", action: onLetter)
+          .font(.system(size: 17, weight: .bold))
+          .foregroundStyle(MarshalTheme.ink)
+          .frame(maxWidth: .infinity)
+          .padding(.vertical, 16)
+      }
+      .padding(.horizontal, 18)
+      .padding(.bottom, 18)
+      .background(MarshalTheme.paper)
+    }
+    .background(MarshalTheme.paper.ignoresSafeArea())
+  }
+}
+
+struct ReadingScreen: View {
+  var body: some View {
+    VStack(spacing: 16) {
+      ProgressView()
+        .tint(MarshalTheme.ink)
+      Text("Reading the pages…")
+        .font(.system(size: 20, weight: .bold))
+        .foregroundStyle(MarshalTheme.ink)
+      Text("The text stays on this phone. Nothing is sent.")
+        .font(.system(size: 16))
+        .foregroundStyle(MarshalTheme.muted)
+        .multilineTextAlignment(.center)
+        .padding(.horizontal, 28)
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .background(MarshalTheme.paper.ignoresSafeArea())
+  }
+}
+
+struct ResultsScreen: View {
+  @ObservedObject var model: AppModel
+  let caseId: String
+  let isSample: Bool
+  @State private var view: CaseView?
+
+  var body: some View {
+    Group {
+      if let view, let run = view.runs.last {
+        resultsBody(view: view, run: run)
+      } else {
+        Text("Reading the bill…")
+          .font(.system(size: 18))
+          .foregroundStyle(MarshalTheme.muted)
+          .frame(maxWidth: .infinity, maxHeight: .infinity)
+          .background(MarshalTheme.paper.ignoresSafeArea())
+      }
+    }
+    .task(id: caseId) {
+      guard let library = model.resultsLibrary else { return }
+      view = try? await library.project(caseId: caseId)
+    }
+  }
+
+  @ViewBuilder
+  private func resultsBody(view: CaseView, run: AnalysisRun) -> some View {
+    VStack(spacing: 0) {
+      HStack {
+        Button("Back") { model.screen = .capture }
+          .font(.system(size: 16, weight: .bold))
+          .foregroundStyle(MarshalTheme.ink)
+        Spacer()
+        Text(view.episode.providerName ?? "Your bill")
+          .font(.system(size: 18, weight: .bold))
+        Spacer()
+        if isSample {
+          Text("Sample")
+            .font(.system(size: 12, weight: .bold))
+            .foregroundStyle(MarshalTheme.lime)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .background(MarshalTheme.ink, in: Capsule())
+        } else {
+          Color.clear.frame(width: 56, height: 1)
+        }
+      }
+      .padding(.horizontal, 18)
+      .padding(.top, 18)
+      .padding(.bottom, 8)
+
+      ScrollView {
+        VStack(alignment: .leading, spacing: 12) {
+          Text(formatCents(run.summary.possibleErrorCents))
+            .font(.system(size: 56, weight: .bold))
+            .foregroundStyle(MarshalTheme.ink)
+          Text("might be a billing mistake.")
+            .font(.system(size: 18))
+            .padding(.bottom, 8)
+
+          HStack(spacing: 10) {
+            stat(formatOptional(run.summary.billedCents), "Billed")
+            stat(formatOptional(run.summary.amountDueCents), "This paper says you owe")
+          }
+
+          ForEach(run.findings) { finding in
+            FindingCard(finding: finding)
+          }
+
+          ForEach(run.protections.filter(showProtection)) { protection in
+            ProtectionCard(protection: protection)
+          }
+
+          Text(
+            isSample
+              ? "The price comparison uses a sample file, not Medicare. This is educational. It is not legal, medical, or financial advice."
+              : "Numbers came from text on the page, on this phone. The price file is a sample, not Medicare. This is educational. It is not legal, medical, or financial advice."
+          )
+            .font(.system(size: 13))
+            .foregroundStyle(MarshalTheme.muted)
+            .padding(.top, 8)
+        }
+        .padding(.horizontal, 18)
+        .padding(.bottom, 140)
+      }
+
+      let pages = model.letterPages(for: view)
+      if !pages.isEmpty {
+        Button(pages.count > 1 ? "See the letters" : "See the letter") {
+          model.screen = .letter(
+            pages,
+            returnTo: .results(caseId: caseId, libraryToken: model.resultsToken, isSample: isSample)
+          )
+        }
+        .font(.system(size: 17, weight: .bold))
+        .foregroundStyle(MarshalTheme.white)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 16)
+        .background(MarshalTheme.ink, in: Capsule())
+        .padding(.horizontal, 18)
+        .padding(.bottom, 18)
+      }
+    }
+    .background(MarshalTheme.paper.ignoresSafeArea())
+  }
+
+  private func stat(_ value: String, _ label: String) -> some View {
+    VStack(alignment: .leading, spacing: 4) {
+      Text(value)
+        .font(.system(size: 20, weight: .bold))
+      Text(label)
+        .font(.system(size: 13))
+        .foregroundStyle(MarshalTheme.muted)
+    }
+    .padding(14)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(MarshalTheme.white, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+  }
+}
+
+struct LetterScreen: View {
+  let pages: [LetterPage]
+  let onBack: () -> Void
+  @State private var index = 0
+
+  var body: some View {
+    let page = pages[min(index, pages.count - 1)]
+    VStack(spacing: 0) {
+      HStack {
+        Button("Back", action: onBack)
+          .font(.system(size: 16, weight: .bold))
+          .foregroundStyle(MarshalTheme.ink)
+        Spacer()
+        Text(page.title)
+          .font(.system(size: 18, weight: .bold))
+        Spacer()
+        Color.clear.frame(width: 40)
+      }
+      .padding(.horizontal, 18)
+      .padding(.top, 18)
+      .padding(.bottom, 8)
+
+      if pages.count > 1 {
+        ScrollView(.horizontal, showsIndicators: false) {
+          HStack(spacing: 8) {
+            ForEach(Array(pages.enumerated()), id: \.element.id) { itemIndex, item in
+              Button(item.title) { index = itemIndex }
+                .font(.system(size: 14, weight: .bold))
+                .foregroundStyle(itemIndex == index ? MarshalTheme.white : MarshalTheme.ink)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(itemIndex == index ? MarshalTheme.ink : MarshalTheme.quietWash, in: Capsule())
+            }
+          }
+          .padding(.horizontal, 18)
+        }
+      }
+
+      ScrollView {
+        VStack(alignment: .leading, spacing: 12) {
+          Text(page.body)
+            .font(.system(size: 16))
+            .foregroundStyle(MarshalTheme.ink)
+            .padding(18)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(MarshalTheme.white, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+
+          Text(page.note)
+            .font(.system(size: 13))
+            .foregroundStyle(MarshalTheme.muted)
+        }
+        .padding(.horizontal, 18)
+        .padding(.bottom, 140)
+      }
+
+      ShareLink(item: page.body, subject: Text(page.title), message: Text(page.filename)) {
+        Text("Share letter")
+          .font(.system(size: 17, weight: .bold))
+          .foregroundStyle(MarshalTheme.white)
+          .frame(maxWidth: .infinity)
+          .padding(.vertical, 16)
+          .background(MarshalTheme.ink, in: Capsule())
+      }
+      .padding(.horizontal, 18)
+      .padding(.bottom, 18)
+    }
+    .background(MarshalTheme.paper.ignoresSafeArea())
+  }
+}
+
+struct FindingCard: View {
+  let finding: Finding
+
+  var body: some View {
+    let hot = finding.severity == .likelyError
+    VStack(alignment: .leading, spacing: 6) {
+      Text(hot ? "Likely a mistake" : "Worth a question")
+        .font(.system(size: 12, weight: .bold))
+        .tracking(0.6)
+        .textCase(.uppercase)
+        .foregroundStyle(hot ? MarshalTheme.hot : Color(red: 0.54, green: 0.35, blue: 0))
+      Text(finding.title)
+        .font(.system(size: 20, weight: .bold))
+      Text(finding.explanation)
+        .font(.system(size: 16))
+        .foregroundStyle(Color(white: 0.16))
+        .padding(.top, 2)
+    }
+    .padding(16)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(hot ? MarshalTheme.hotWash : MarshalTheme.warmWash, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+  }
+}
+
+struct ProtectionCard: View {
+  let protection: Protection
+
+  var body: some View {
+    let good = protection.applies == .yes
+    VStack(alignment: .leading, spacing: 6) {
+      Text(good ? "Might wipe out the balance" : "Maybe")
+        .font(.system(size: 12, weight: .bold))
+        .tracking(0.6)
+        .textCase(.uppercase)
+        .foregroundStyle(good ? MarshalTheme.good : MarshalTheme.muted)
+      Text(protection.title)
+        .font(.system(size: 20, weight: .bold))
+      Text(good ? shortCharity(protection) : protection.explanation)
+        .font(.system(size: 16))
+        .foregroundStyle(Color(white: 0.16))
+        .padding(.top, 2)
+    }
+    .padding(16)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(good ? MarshalTheme.goodWash : MarshalTheme.quietWash, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+  }
+}
+
+struct CameraGlyph: View {
+  var body: some View {
+    RoundedRectangle(cornerRadius: 6, style: .continuous)
+      .stroke(MarshalTheme.ink, lineWidth: 3)
+      .frame(width: 36, height: 28)
+      .overlay {
+        Circle()
+          .stroke(MarshalTheme.ink, lineWidth: 3)
+          .frame(width: 12, height: 12)
+      }
+  }
+}
+
+private func showProtection(_ protection: Protection) -> Bool {
+  if protection.applies == .no { return false }
+  return protection.id == "wa-charity-care" || protection.id == "nsa-balance-billing"
+}
+
+private func shortCharity(_ protection: Protection) -> String {
+  let amount = protection.estimatedDiscountCents.map { " About \(formatCents($0)) of what this paper says you owe." } ?? ""
+  return "Washington may require a write-off of what you owe the hospital.\(amount) You still apply. The hospital checks your income. This sample uses a made-up hospital, not the state list."
+}
+
+private func formatOptional(_ cents: Int?) -> String {
+  cents.map(formatCents) ?? "—"
+}

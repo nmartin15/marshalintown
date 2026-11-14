@@ -7,3 +7,8 @@ npm-debug.log*
 .DS_Store
 *.tsbuildinfo
 coverage/
+.build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+apps/Marshal/Marshal.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved

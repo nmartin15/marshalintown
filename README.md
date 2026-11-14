@@ -4,6 +4,16 @@ Marshal helps a patient read a medical bill, compare it with a public benchmark,
 
 The software is licensed under the GNU Affero General Public License, version 3. See `LICENSE` and `ARCHITECTURE.md`.
 
+## Product shell (iOS)
+
+The shipping phone UI is the SwiftUI app in [`apps/Marshal`](apps/Marshal). Open `apps/Marshal/Marshal.xcodeproj` in Xcode, run on a simulator or device.
+
+- **Sample bill** runs the analyzers and drafts letters / a call card.
+- **Camera** saves bill pages into the local archive on this phone.
+- **Photo read** uses on-device Apple Vision (tokens + boxes stay on the phone), then the same analyzers. Cloud layout-OCR vendors are not wired yet.
+
+Swift packages under `apps/Marshal/Packages/` port the archive and analyzers used by the sample and photo paths.
+
 ## What works today
 
 The archive format, the commands that change it, and the first analyzers:
@@ -19,19 +29,17 @@ The archive format, the commands that change it, and the first analyzers:
 
 The patient path, including how long each step takes without Marshal and with it, is [docs/hospital-bill-flow.md](docs/hospital-bill-flow.md).
 
-The fee file shipped with the demo is sample data. It is not a CMS Medicare fee schedule. The phone screen says so. A photo is saved on the device. Reading charges off that photo is not connected yet. The sample bill shows a finished check.
+The fee file shipped with the demo is sample data. It is not a CMS Medicare fee schedule. The phone screen says so.
 
-## Develop
+## TypeScript reference (Expo demo)
 
-Node 20 or newer, and pnpm. The phone shell uses Expo 58, which calls a Node 22 API. `pnpm web` loads a one-line compatibility shim so Node 20 can start it.
+The TypeScript monorepo (`packages/*`, `apps/mobile`) remains the reference implementation and test bed for archive/analyzer behavior. The Expo web shell was an early clickable demo; prefer the iOS app for product work.
 
 ```bash
 pnpm install
 pnpm test
 pnpm web
 ```
-
-`pnpm web` opens the phone screen. Take a photo, or open the sample bill. The photo stays in this browser. A model that reads the picture is not connected yet.
 
 ## Sample bill text
 
@@ -47,4 +55,4 @@ Amounts are cents. `99283` in the sample fee file is a demo rate, not a Medicare
 
 ## Privacy
 
-Documents live in the archive. Tests use invented providers and invented patients. Do not put a real bill in the repository. The demo stores data in the browser tab until you download it or close the tab.
+Documents live in the archive. Tests use invented providers and invented patients. Do not put a real bill in the repository. On iOS, pages stay in Application Support on the device.
