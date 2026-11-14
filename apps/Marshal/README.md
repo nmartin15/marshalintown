@@ -18,8 +18,9 @@ Local Swift packages:
 
 Current build:
 
-- Sample bill → findings → letters
+- Sample bill → check lines → findings → letters
 - Camera pages saved on-device
-- On-device Apple Vision text recognition groups tokens into lines, then runs analyzers (no network OCR vendor)
+- On-device Apple Vision text recognition groups tokens into lines; shaky lines can be confirmed or corrected before analyzers run
+- Later envelopes (itemized, EOB, statement, denial, other) attach to the same case and re-run checks
 
 Vendor layout-OCR (Azure/Textract/Document AI) is still future work.

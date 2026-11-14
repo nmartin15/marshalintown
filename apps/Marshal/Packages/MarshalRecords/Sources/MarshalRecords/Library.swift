@@ -229,6 +229,27 @@ public final class Library: @unchecked Sendable {
     return extraction
   }
 
+  public func correctLine(
+    caseId: String,
+    lineId: String,
+    field: CorrectionField,
+    value: JSONValue
+  ) async throws -> Correction {
+    _ = try await requireCase(caseId)
+    let correction = Correction(
+      id: id(),
+      lineId: lineId,
+      field: field,
+      value: value,
+      at: now()
+    )
+    var corrections: [Correction] = try await readList(ArchivePaths.corrections(caseId))
+    corrections.append(correction)
+    try await StoreJSON.write(store, ArchivePaths.corrections(caseId), corrections)
+    try await activity("correctLine", caseId: caseId, ids: [correction.id])
+    return correction
+  }
+
   public func saveRun(caseId: String, draft: AnalysisRunDraft) async throws -> AnalysisRun {
     _ = try await requireCase(caseId)
     let run = AnalysisRun(

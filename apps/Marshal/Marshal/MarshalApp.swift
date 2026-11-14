@@ -16,13 +16,23 @@ struct MarshalApp: App {
               model.showCamera = false
               guard let data = image.jpegData(compressionQuality: 0.9) else { return }
               let photo = CapturedPhoto(data: data, preview: image)
+              if let envelope = model.pendingEnvelope {
+                model.screen = .previewEnvelope(photo, envelope)
+                return
+              }
               if case .saved(let pages) = model.screen, !pages.documentId.isEmpty {
                 model.screen = .preview(photo, append: pages)
               } else {
                 model.screen = .preview(photo, append: nil)
               }
             },
-            onCancel: { model.showCamera = false }
+            onCancel: {
+              model.showCamera = false
+              if let envelope = model.pendingEnvelope {
+                model.pendingEnvelope = nil
+                model.screen = .chooseEnvelope(caseId: envelope.caseId, isSample: envelope.isSample)
+              }
+            }
           )
           .ignoresSafeArea()
         }
@@ -43,6 +53,9 @@ struct RootView: View {
           .padding(12)
           .background(MarshalTheme.paper.opacity(0.95), in: RoundedRectangle(cornerRadius: 12))
           .padding()
+      }
+      if model.isBusy, case .review = model.screen {
+        Color.black.opacity(0.08).ignoresSafeArea()
       }
     }
   }
@@ -66,6 +79,19 @@ struct RootView: View {
           }
         }
       )
+    case .previewEnvelope(let photo, let target):
+      PreviewScreen(
+        photo: photo,
+        onUse: {
+          Task { await model.keepEnvelopePhoto(photo, target: target) }
+        },
+        onRetake: {
+          model.pendingEnvelope = target
+          model.showCamera = true
+        }
+      )
+    case .chooseEnvelope(let caseId, let isSample):
+      ChooseEnvelopeScreen(model: model, caseId: caseId, isSample: isSample)
     case .saved(let pages):
       SavedScreen(
         pages: pages,
@@ -78,6 +104,8 @@ struct RootView: View {
       )
     case .reading:
       ReadingScreen()
+    case .review(let caseId, _, let isSample):
+      ReviewScreen(model: model, caseId: caseId, isSample: isSample)
     case .results(let caseId, _, let isSample):
       ResultsScreen(model: model, caseId: caseId, isSample: isSample)
     case .letter(let pages, let returnTo):
@@ -87,6 +115,8 @@ struct RootView: View {
           model.screen = .capture
         case .saved(let pages):
           model.screen = .saved(pages)
+        case .review(let caseId, let token, let isSample):
+          model.screen = .review(caseId: caseId, libraryToken: token, isSample: isSample)
         case .results(let caseId, let token, let isSample):
           model.screen = .results(caseId: caseId, libraryToken: token, isSample: isSample)
         }

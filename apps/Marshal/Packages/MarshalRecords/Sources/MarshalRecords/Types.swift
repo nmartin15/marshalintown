@@ -529,6 +529,14 @@ public struct Correction: Codable, Sendable, Equatable {
   public var field: CorrectionField
   public var value: JSONValue
   public var at: String
+
+  public init(id: String, lineId: String, field: CorrectionField, value: JSONValue, at: String) {
+    self.id = id
+    self.lineId = lineId
+    self.field = field
+    self.value = value
+    self.at = at
+  }
 }
 
 public struct Assertion: Codable, Sendable, Equatable {
@@ -842,7 +850,7 @@ public enum CaseStatus: String, Codable, Sendable {
   case analyzed
 }
 
-public struct ResolvedLine: Sendable, Equatable {
+public struct ResolvedLine: Sendable, Equatable, Identifiable {
   public var id: String
   public var documentId: String
   public var extractionId: String

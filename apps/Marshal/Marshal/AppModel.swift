@@ -19,6 +19,13 @@ struct BillPages: Equatable {
   var documentId: String
   var pageCount: Int
   var photoURL: URL
+  var isSample: Bool = false
+}
+
+struct EnvelopeTarget: Equatable {
+  var caseId: String
+  var kind: DocumentKind
+  var isSample: Bool
 }
 
 struct LetterPage: Identifiable, Equatable {
@@ -32,14 +39,18 @@ struct LetterPage: Identifiable, Equatable {
 enum Screen: Equatable {
   case capture
   case preview(CapturedPhoto, append: BillPages?)
+  case previewEnvelope(CapturedPhoto, EnvelopeTarget)
+  case chooseEnvelope(caseId: String, isSample: Bool)
   case saved(BillPages)
   case reading(BillPages)
+  case review(caseId: String, libraryToken: UUID, isSample: Bool)
   case results(caseId: String, libraryToken: UUID, isSample: Bool)
   case letter([LetterPage], returnTo: ReturnTarget)
 
   enum ReturnTarget: Equatable {
     case capture
     case saved(BillPages)
+    case review(caseId: String, libraryToken: UUID, isSample: Bool)
     case results(caseId: String, libraryToken: UUID, isSample: Bool)
   }
 }
@@ -49,6 +60,7 @@ final class AppModel: ObservableObject {
   @Published var screen: Screen = .capture
   @Published var errorMessage: String?
   @Published var showCamera = false
+  @Published var pendingEnvelope: EnvelopeTarget?
   @Published var resultsLibrary: Library?
   @Published var resultsToken = UUID()
   @Published var isBusy = false
@@ -83,7 +95,7 @@ final class AppModel: ObservableObject {
       }
       resultsLibrary = library
       resultsToken = UUID()
-      screen = .results(caseId: caseId, libraryToken: resultsToken, isSample: true)
+      screen = .review(caseId: caseId, libraryToken: resultsToken, isSample: true)
     } catch {
       errorMessage = error.localizedDescription
     }
@@ -107,7 +119,8 @@ final class AppModel: ObservableObject {
             caseId: append.caseId,
             documentId: append.documentId,
             pageCount: append.pageCount + 1,
-            photoURL: previewURL
+            photoURL: previewURL,
+            isSample: append.isSample
           )
         )
         return
@@ -129,6 +142,38 @@ final class AppModel: ObservableObject {
     } catch {
       errorMessage = error.localizedDescription
     }
+  }
+
+  func keepEnvelopePhoto(_ photo: CapturedPhoto, target: EnvelopeTarget) async {
+    errorMessage = nil
+    do {
+      let previewURL = try session.savePhotoPreview(photo.data)
+      let library = try await session.ensureLibrary()
+      let added = try await library.addDocument(
+        caseId: target.caseId,
+        kind: target.kind,
+        filename: filename(for: target.kind),
+        mime: "image/jpeg",
+        bytes: photo.data
+      )
+      pendingEnvelope = nil
+      screen = .saved(
+        BillPages(
+          caseId: added.caseId,
+          documentId: added.document.id,
+          pageCount: 1,
+          photoURL: previewURL,
+          isSample: target.isSample
+        )
+      )
+    } catch {
+      errorMessage = error.localizedDescription
+    }
+  }
+
+  func startEnvelope(caseId: String, kind: DocumentKind, isSample: Bool) {
+    pendingEnvelope = EnvelopeTarget(caseId: caseId, kind: kind, isSample: isSample)
+    showCamera = true
   }
 
   func finishBill(_ pages: BillPages) async {
@@ -211,18 +256,135 @@ final class AppModel: ObservableObject {
         lines: allLines
       )
 
-      _ = try await analyzeCase(
-        library: library,
-        caseId: pages.caseId,
-        analyzers: photoAnalyzers()
-      )
+      if allLines.isEmpty {
+        // Summary / reply with no lines: still run analyzers, then show results.
+        _ = try await analyzeCase(
+          library: library,
+          caseId: pages.caseId,
+          analyzers: photoAnalyzers()
+        )
+        resultsLibrary = library
+        resultsToken = UUID()
+        screen = .results(caseId: pages.caseId, libraryToken: resultsToken, isSample: pages.isSample)
+        return
+      }
 
       resultsLibrary = library
       resultsToken = UUID()
-      screen = .results(caseId: pages.caseId, libraryToken: resultsToken, isSample: false)
+      screen = .review(caseId: pages.caseId, libraryToken: resultsToken, isSample: pages.isSample)
     } catch {
       errorMessage = error.localizedDescription
       screen = .saved(pages)
+    }
+  }
+
+  func confirmLine(_ line: ResolvedLine, caseId: String) async {
+    errorMessage = nil
+    guard let library = resultsLibrary else { return }
+    do {
+      _ = try await library.correctLine(
+        caseId: caseId,
+        lineId: line.id,
+        field: .confidence,
+        value: .string(Confidence.high.rawValue)
+      )
+      resultsToken = UUID()
+      if case .review = screen {
+        screen = .review(caseId: caseId, libraryToken: resultsToken, isSample: currentIsSample)
+      }
+    } catch {
+      errorMessage = error.localizedDescription
+    }
+  }
+
+  func correctAmount(lineId: String, caseId: String, dollars: String) async {
+    errorMessage = nil
+    guard let library = resultsLibrary else { return }
+    let cleaned = dollars.replacingOccurrences(of: "$", with: "").replacingOccurrences(of: ",", with: "")
+      .trimmingCharacters(in: .whitespaces)
+    guard let value = Double(cleaned) else {
+      errorMessage = "Enter the amount the way it is printed, like 450.00."
+      return
+    }
+    let cents = Int((value * 100).rounded())
+    do {
+      _ = try await library.correctLine(
+        caseId: caseId,
+        lineId: lineId,
+        field: .billedCents,
+        value: .number(Double(cents))
+      )
+      _ = try await library.correctLine(
+        caseId: caseId,
+        lineId: lineId,
+        field: .confidence,
+        value: .string(Confidence.high.rawValue)
+      )
+      resultsToken = UUID()
+      if case .review = screen {
+        screen = .review(caseId: caseId, libraryToken: resultsToken, isSample: currentIsSample)
+      }
+    } catch {
+      errorMessage = error.localizedDescription
+    }
+  }
+
+  func correctCode(lineId: String, caseId: String, code: String) async {
+    errorMessage = nil
+    guard let library = resultsLibrary else { return }
+    let value = code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+    guard !value.isEmpty else {
+      errorMessage = "Enter the code printed on the line."
+      return
+    }
+    let system: CodeSystem = value.first?.isLetter == true ? .HCPCS : .CPT
+    do {
+      _ = try await library.correctLine(
+        caseId: caseId,
+        lineId: lineId,
+        field: .code,
+        value: .object([
+          "system": .string(system.rawValue),
+          "value": .string(value),
+          "modifiers": .array([]),
+        ])
+      )
+      _ = try await library.correctLine(
+        caseId: caseId,
+        lineId: lineId,
+        field: .confidence,
+        value: .string(Confidence.high.rawValue)
+      )
+      resultsToken = UUID()
+      if case .review = screen {
+        screen = .review(caseId: caseId, libraryToken: resultsToken, isSample: currentIsSample)
+      }
+    } catch {
+      errorMessage = error.localizedDescription
+    }
+  }
+
+  func finishReview(caseId: String, isSample: Bool) async {
+    errorMessage = nil
+    isBusy = true
+    defer { isBusy = false }
+    do {
+      let library: Library
+      if let resultsLibrary {
+        library = resultsLibrary
+      } else {
+        library = try await session.ensureLibrary()
+        resultsLibrary = library
+      }
+      _ = try await analyzeCase(
+        library: library,
+        caseId: caseId,
+        analyzers: photoAnalyzers()
+      )
+      resultsToken = UUID()
+      screen = .results(caseId: caseId, libraryToken: resultsToken, isSample: isSample)
+    } catch {
+      errorMessage = error.localizedDescription
     }
   }
 
@@ -248,6 +410,28 @@ final class AppModel: ObservableObject {
       pages.append(LetterPage(title: "Charity care", body: body, filename: "charity-care.txt", note: send))
     }
     return pages
+  }
+
+  private var currentIsSample: Bool {
+    switch screen {
+    case .review(_, _, let isSample), .results(_, _, let isSample), .chooseEnvelope(_, let isSample):
+      return isSample
+    case .saved(let pages):
+      return pages.isSample
+    default:
+      return false
+    }
+  }
+}
+
+private func filename(for kind: DocumentKind) -> String {
+  switch kind {
+  case .itemizedBill: return "itemized.jpg"
+  case .eob: return "eob.jpg"
+  case .denial: return "denial.jpg"
+  case .goodFaithEstimate: return "estimate.jpg"
+  case .summaryBill: return "statement.jpg"
+  case .other, .unknown: return "reply.jpg"
   }
 }
 

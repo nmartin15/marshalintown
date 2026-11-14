@@ -77,8 +77,8 @@ Replies, the plan’s form, and more statements. The calendar is the same. The w
 
 ## What the phone does in this build
 
-The phone saves every page of one bill and drafts the itemized request and the Washington charity-care request. The sample bill runs the line checks and drafts the letter that names a line, plus the call card.
+The iOS app photographs each page onto a local case, reads printed text on-device with Apple Vision, groups charge lines, and asks you to confirm shaky numbers before the checks run. The sample bill and a photo bill both draft the itemized request, the Washington charity-care request, and—when a line supports it—the letter that names a charge, plus the call card.
 
-Still to wire, and already in this path: reading codes off a photo, and filing the hospital’s reply back onto the case as a step the phone offers.
+A later envelope (itemized list, explanation of benefits, statement, denial, or other reply) photographs onto the same case. The checks run again. Matching an EOB line to a bill line is still future work. Cloud layout-OCR vendors are not wired yet.
 
 Ranges are a typical US hospital statement, not a statute. Do not put a real bill in this repository.

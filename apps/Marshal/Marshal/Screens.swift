@@ -207,6 +207,244 @@ struct ReadingScreen: View {
   }
 }
 
+struct ReviewScreen: View {
+  @ObservedObject var model: AppModel
+  let caseId: String
+  let isSample: Bool
+  @State private var view: CaseView?
+  @State private var editing: ResolvedLine?
+  @State private var amountText = ""
+  @State private var codeText = ""
+
+  var body: some View {
+    Group {
+      if let view {
+        reviewBody(view: view)
+      } else {
+        Text("Loading lines…")
+          .font(.system(size: 18))
+          .foregroundStyle(MarshalTheme.muted)
+          .frame(maxWidth: .infinity, maxHeight: .infinity)
+          .background(MarshalTheme.paper.ignoresSafeArea())
+      }
+    }
+    .task(id: "\(caseId)-\(model.resultsToken)") {
+      guard let library = model.resultsLibrary else { return }
+      view = try? await library.project(caseId: caseId)
+    }
+    .sheet(item: $editing) { line in
+      NavigationStack {
+        Form {
+          Section("Printed code") {
+            TextField("Code", text: $codeText)
+              .textInputAutocapitalization(.characters)
+          }
+          Section("Amount on the page") {
+            TextField("450.00", text: $amountText)
+              .keyboardType(.decimalPad)
+          }
+          Text("Your correction outranks the phone’s reading.")
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+        }
+        .navigationTitle("Fix line \(line.lineNumber)")
+        .toolbar {
+          ToolbarItem(placement: .cancellationAction) {
+            Button("Cancel") { editing = nil }
+          }
+          ToolbarItem(placement: .confirmationAction) {
+            Button("Save") {
+              Task {
+                if !codeText.trimmingCharacters(in: .whitespaces).isEmpty {
+                  await model.correctCode(lineId: line.id, caseId: caseId, code: codeText)
+                }
+                if !amountText.trimmingCharacters(in: .whitespaces).isEmpty {
+                  await model.correctAmount(lineId: line.id, caseId: caseId, dollars: amountText)
+                }
+                editing = nil
+              }
+            }
+          }
+        }
+      }
+      .presentationDetents([.medium])
+    }
+  }
+
+  @ViewBuilder
+  private func reviewBody(view: CaseView) -> some View {
+    let unsure = view.lines.filter {
+      $0.confidence == .low || $0.reads?.contains(where: { $0.confidence == .low }) == true
+    }
+    VStack(spacing: 0) {
+      HStack {
+        Button("Back") { model.screen = .capture }
+          .font(.system(size: 16, weight: .bold))
+          .foregroundStyle(MarshalTheme.ink)
+        Spacer()
+        Text("Check the lines")
+          .font(.system(size: 18, weight: .bold))
+        Spacer()
+        Color.clear.frame(width: 40)
+      }
+      .padding(.horizontal, 18)
+      .padding(.top, 18)
+      .padding(.bottom, 8)
+
+      ScrollView {
+        VStack(alignment: .leading, spacing: 12) {
+          Text(
+            unsure.isEmpty
+              ? "These are the charges the phone read. Confirm a line if it matches the page, or fix it."
+              : "Some numbers were hard to read. Compare them to the page before you continue."
+          )
+          .font(.system(size: 17))
+          .foregroundStyle(MarshalTheme.ink.opacity(0.9))
+
+          ForEach(view.lines, id: \.id) { line in
+            let shaky = line.confidence == .low
+              || line.reads?.contains(where: { $0.confidence == .low }) == true
+            VStack(alignment: .leading, spacing: 8) {
+              HStack {
+                Text("Line \(line.lineNumber)")
+                  .font(.system(size: 13, weight: .bold))
+                  .foregroundStyle(shaky ? MarshalTheme.hot : MarshalTheme.muted)
+                Spacer()
+                if shaky {
+                  Text("Check page")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(MarshalTheme.hot)
+                } else if line.correctedFields.contains(.confidence) || !line.correctedFields.isEmpty {
+                  Text("Confirmed")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(MarshalTheme.good)
+                }
+              }
+              Text(line.code?.value ?? "No code")
+                .font(.system(size: 22, weight: .bold))
+              if let description = line.descriptionFromBill, !description.isEmpty {
+                Text(description)
+                  .font(.system(size: 16))
+                  .foregroundStyle(Color(white: 0.2))
+              }
+              Text(line.billedCents.map(formatCents) ?? "No amount")
+                .font(.system(size: 18, weight: .semibold))
+              HStack(spacing: 10) {
+                Button("Looks right") {
+                  Task { await model.confirmLine(line, caseId: caseId) }
+                }
+                .font(.system(size: 15, weight: .bold))
+                .foregroundStyle(MarshalTheme.ink)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .background(MarshalTheme.quietWash, in: Capsule())
+
+                Button("Fix") {
+                  editing = line
+                  codeText = line.code?.value ?? ""
+                  amountText = line.billedCents.map { String(format: "%.2f", Double($0) / 100) } ?? ""
+                }
+                .font(.system(size: 15, weight: .bold))
+                .foregroundStyle(MarshalTheme.ink)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .overlay(Capsule().stroke(Color(white: 0.75), lineWidth: 1))
+              }
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+              shaky ? MarshalTheme.hotWash : MarshalTheme.white,
+              in: RoundedRectangle(cornerRadius: 20, style: .continuous)
+            )
+          }
+        }
+        .padding(.horizontal, 18)
+        .padding(.bottom, 140)
+      }
+
+      Button {
+        Task { await model.finishReview(caseId: caseId, isSample: isSample) }
+      } label: {
+        Text(model.isBusy ? "Checking…" : "Continue")
+          .font(.system(size: 17, weight: .bold))
+          .foregroundStyle(MarshalTheme.white)
+          .frame(maxWidth: .infinity)
+          .padding(.vertical, 16)
+          .background(MarshalTheme.ink, in: Capsule())
+      }
+      .disabled(model.isBusy)
+      .padding(.horizontal, 18)
+      .padding(.bottom, 18)
+    }
+    .background(MarshalTheme.paper.ignoresSafeArea())
+  }
+}
+
+struct ChooseEnvelopeScreen: View {
+  @ObservedObject var model: AppModel
+  let caseId: String
+  let isSample: Bool
+
+  private let options: [(DocumentKind, String, String)] = [
+    (.itemizedBill, "Itemized bill", "The detailed charge list from the hospital."),
+    (.eob, "Explanation of benefits", "The plan’s page that is not a bill."),
+    (.summaryBill, "Another statement", "A balance due or follow-up bill."),
+    (.denial, "Denial", "A letter that says a claim was denied."),
+    (.other, "Other reply", "Any other envelope for this same case."),
+  ]
+
+  var body: some View {
+    VStack(spacing: 0) {
+      HStack {
+        Button("Back") {
+          model.screen = .results(caseId: caseId, libraryToken: model.resultsToken, isSample: isSample)
+        }
+        .font(.system(size: 16, weight: .bold))
+        .foregroundStyle(MarshalTheme.ink)
+        Spacer()
+        Text("Add to this case")
+          .font(.system(size: 18, weight: .bold))
+        Spacer()
+        Color.clear.frame(width: 40)
+      }
+      .padding(.horizontal, 18)
+      .padding(.top, 18)
+      .padding(.bottom, 8)
+
+      ScrollView {
+        VStack(alignment: .leading, spacing: 12) {
+          Text("Photograph the next envelope onto the same case. The checks will run again.")
+            .font(.system(size: 17))
+            .foregroundStyle(MarshalTheme.ink.opacity(0.9))
+
+          ForEach(options, id: \.0) { kind, title, subtitle in
+            Button {
+              model.startEnvelope(caseId: caseId, kind: kind, isSample: isSample)
+            } label: {
+              VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                  .font(.system(size: 20, weight: .bold))
+                  .foregroundStyle(MarshalTheme.ink)
+                Text(subtitle)
+                  .font(.system(size: 15))
+                  .foregroundStyle(MarshalTheme.muted)
+                  .multilineTextAlignment(.leading)
+              }
+              .padding(16)
+              .frame(maxWidth: .infinity, alignment: .leading)
+              .background(MarshalTheme.white, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            }
+          }
+        }
+        .padding(.horizontal, 18)
+        .padding(.bottom, 40)
+      }
+    }
+    .background(MarshalTheme.paper.ignoresSafeArea())
+  }
+}
+
 struct ResultsScreen: View {
   @ObservedObject var model: AppModel
   let caseId: String
@@ -225,7 +463,7 @@ struct ResultsScreen: View {
           .background(MarshalTheme.paper.ignoresSafeArea())
       }
     }
-    .task(id: caseId) {
+    .task(id: "\(caseId)-\(model.resultsToken)") {
       guard let library = model.resultsLibrary else { return }
       view = try? await library.project(caseId: caseId)
     }
@@ -271,6 +509,12 @@ struct ResultsScreen: View {
             stat(formatOptional(run.summary.amountDueCents), "This paper says you owe")
           }
 
+          if view.documents.count > 1 {
+            Text("\(view.documents.count) documents on this case.")
+              .font(.system(size: 14, weight: .semibold))
+              .foregroundStyle(MarshalTheme.muted)
+          }
+
           ForEach(run.findings) { finding in
             FindingCard(finding: finding)
           }
@@ -289,25 +533,36 @@ struct ResultsScreen: View {
             .padding(.top, 8)
         }
         .padding(.horizontal, 18)
-        .padding(.bottom, 140)
+        .padding(.bottom, 180)
       }
 
-      let pages = model.letterPages(for: view)
-      if !pages.isEmpty {
-        Button(pages.count > 1 ? "See the letters" : "See the letter") {
-          model.screen = .letter(
-            pages,
-            returnTo: .results(caseId: caseId, libraryToken: model.resultsToken, isSample: isSample)
-          )
+      VStack(spacing: 10) {
+        let pages = model.letterPages(for: view)
+        if !pages.isEmpty {
+          Button(pages.count > 1 ? "See the letters" : "See the letter") {
+            model.screen = .letter(
+              pages,
+              returnTo: .results(caseId: caseId, libraryToken: model.resultsToken, isSample: isSample)
+            )
+          }
+          .font(.system(size: 17, weight: .bold))
+          .foregroundStyle(MarshalTheme.white)
+          .frame(maxWidth: .infinity)
+          .padding(.vertical, 16)
+          .background(MarshalTheme.ink, in: Capsule())
         }
-        .font(.system(size: 17, weight: .bold))
-        .foregroundStyle(MarshalTheme.white)
+
+        Button("Add a later envelope") {
+          model.screen = .chooseEnvelope(caseId: caseId, isSample: isSample)
+        }
+        .font(.system(size: 16, weight: .bold))
+        .foregroundStyle(MarshalTheme.ink)
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 16)
-        .background(MarshalTheme.ink, in: Capsule())
-        .padding(.horizontal, 18)
-        .padding(.bottom, 18)
+        .padding(.vertical, 14)
+        .overlay(Capsule().stroke(Color(white: 0.75), lineWidth: 1))
       }
+      .padding(.horizontal, 18)
+      .padding(.bottom, 18)
     }
     .background(MarshalTheme.paper.ignoresSafeArea())
   }
