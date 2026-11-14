@@ -53,6 +53,14 @@ struct CaptureScreen: View {
       .frame(maxWidth: .infinity)
       .padding(.top, 22)
 
+      Button("Open your case") {
+        Task { await model.openLatestCase() }
+      }
+      .font(.system(size: 16, weight: .semibold))
+      .foregroundStyle(Color(white: 0.64))
+      .frame(maxWidth: .infinity)
+      .padding(.top, 12)
+
       if let url = model.session.lastPhotoURL {
         Button("Your last photo") {
           model.screen = .saved(
@@ -523,6 +531,16 @@ struct ResultsScreen: View {
             ProtectionCard(protection: protection)
           }
 
+          let steps = nextSteps(for: view)
+          if !steps.isEmpty {
+            Text("Next steps")
+              .font(.system(size: 20, weight: .bold))
+              .padding(.top, 8)
+            ForEach(steps) { step in
+              NextStepCard(step: step)
+            }
+          }
+
           Text(
             isSample
               ? "The price comparison uses a sample file, not Medicare. This is educational. It is not legal, medical, or financial advice."
@@ -533,7 +551,7 @@ struct ResultsScreen: View {
             .padding(.top, 8)
         }
         .padding(.horizontal, 18)
-        .padding(.bottom, 180)
+        .padding(.bottom, 220)
       }
 
       VStack(spacing: 10) {
@@ -551,6 +569,15 @@ struct ResultsScreen: View {
           .padding(.vertical, 16)
           .background(MarshalTheme.ink, in: Capsule())
         }
+
+        Button("Add facts") {
+          model.screen = .facts(caseId: caseId, libraryToken: model.resultsToken, isSample: isSample)
+        }
+        .font(.system(size: 16, weight: .bold))
+        .foregroundStyle(MarshalTheme.ink)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 14)
+        .overlay(Capsule().stroke(Color(white: 0.75), lineWidth: 1))
 
         Button("Add a later envelope") {
           model.screen = .chooseEnvelope(caseId: caseId, isSample: isSample)
@@ -648,6 +675,163 @@ struct LetterScreen: View {
       .padding(.bottom, 18)
     }
     .background(MarshalTheme.paper.ignoresSafeArea())
+  }
+}
+
+struct NextStepCard: View {
+  let step: NextStep
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 6) {
+      Text(step.letterReady ? "Letter ready" : "Letter not ready")
+        .font(.system(size: 12, weight: .bold))
+        .tracking(0.6)
+        .textCase(.uppercase)
+        .foregroundStyle(step.letterReady ? MarshalTheme.good : MarshalTheme.muted)
+      Text(step.title)
+        .font(.system(size: 20, weight: .bold))
+      Text(step.detail)
+        .font(.system(size: 16))
+        .foregroundStyle(Color(white: 0.16))
+        .padding(.top, 2)
+    }
+    .padding(16)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(
+      step.letterReady ? MarshalTheme.goodWash : MarshalTheme.quietWash,
+      in: RoundedRectangle(cornerRadius: 20, style: .continuous)
+    )
+  }
+}
+
+struct FactsScreen: View {
+  @ObservedObject var model: AppModel
+  let caseId: String
+  let isSample: Bool
+
+  @State private var coverage: CoverageKind = .unknown
+  @State private var careSetting: CareSetting = .unknown
+  @State private var network: NetworkStatus = .unknown
+  @State private var usedInsurance: TriState = .unknown
+  @State private var estimateDollars = ""
+  @State private var initialBillDate = ""
+  @State private var denialReason = ""
+  @State private var appealDeadline = ""
+  @State private var payerName = ""
+
+  private enum TriState: String, CaseIterable {
+    case unknown = "Not sure"
+    case yes = "Yes"
+    case no = "No"
+  }
+
+  var body: some View {
+    VStack(spacing: 0) {
+      HStack {
+        Button("Back") {
+          model.screen = .results(caseId: caseId, libraryToken: model.resultsToken, isSample: isSample)
+        }
+        .font(.system(size: 16, weight: .bold))
+        .foregroundStyle(MarshalTheme.ink)
+        Spacer()
+        Text("Facts")
+          .font(.system(size: 18, weight: .bold))
+        Spacer()
+        Color.clear.frame(width: 40)
+      }
+      .padding(.horizontal, 18)
+      .padding(.top, 18)
+      .padding(.bottom, 8)
+
+      Form {
+        Section("Coverage") {
+          Picker("Coverage", selection: $coverage) {
+            Text("Not sure").tag(CoverageKind.unknown)
+            Text("Self-pay").tag(CoverageKind.selfPay)
+            Text("Uninsured").tag(CoverageKind.uninsured)
+            Text("Employer or commercial").tag(CoverageKind.fullyInsured)
+            Text("Self-funded plan").tag(CoverageKind.selfFunded)
+            Text("Medicare").tag(CoverageKind.medicare)
+            Text("Medicaid").tag(CoverageKind.medicaid)
+          }
+          Picker("Did you use insurance?", selection: $usedInsurance) {
+            ForEach(TriState.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+          }
+        }
+        Section("Visit") {
+          Picker("Kind of visit", selection: $careSetting) {
+            Text("Not sure").tag(CareSetting.unknown)
+            Text("Emergency").tag(CareSetting.emergency)
+            Text("Scheduled").tag(CareSetting.scheduled)
+            Text("Ground ambulance").tag(CareSetting.groundAmbulance)
+          }
+          Picker("Network", selection: $network) {
+            Text("Not sure").tag(NetworkStatus.unknown)
+            Text("In network").tag(NetworkStatus.in)
+            Text("Out of network").tag(NetworkStatus.out)
+          }
+        }
+        Section("Good faith estimate") {
+          TextField("Estimate dollars", text: $estimateDollars)
+            .keyboardType(.decimalPad)
+          TextField("First bill date (YYYY-MM-DD)", text: $initialBillDate)
+            .textInputAutocapitalization(.never)
+        }
+        Section("Denial appeal") {
+          TextField("Insurer or plan name", text: $payerName)
+          TextField("Denial reason", text: $denialReason)
+          TextField("Appeal deadline (YYYY-MM-DD)", text: $appealDeadline)
+            .textInputAutocapitalization(.never)
+        }
+      }
+
+      Button {
+        Task {
+          await model.saveFacts(
+            caseId: caseId,
+            isSample: isSample,
+            coverage: coverage,
+            careSetting: careSetting == .unknown ? nil : careSetting,
+            network: network == .unknown ? nil : network,
+            usedInsurance: usedInsurance == .unknown ? nil : usedInsurance == .yes,
+            estimateDollars: estimateDollars,
+            initialBillDate: initialBillDate,
+            denialReason: denialReason,
+            appealDeadline: appealDeadline,
+            payerName: payerName
+          )
+        }
+      } label: {
+        Text(model.isBusy ? "Saving…" : "Save and check again")
+          .font(.system(size: 17, weight: .bold))
+          .foregroundStyle(MarshalTheme.white)
+          .frame(maxWidth: .infinity)
+          .padding(.vertical, 16)
+          .background(MarshalTheme.ink, in: Capsule())
+      }
+      .disabled(model.isBusy)
+      .padding(.horizontal, 18)
+      .padding(.bottom, 18)
+    }
+    .background(MarshalTheme.paper.ignoresSafeArea())
+    .task {
+      guard let library = model.resultsLibrary,
+            let view = try? await library.project(caseId: caseId)
+      else { return }
+      coverage = view.profile.coverage
+      careSetting = view.episode.careSetting ?? .unknown
+      network = view.episode.network ?? .unknown
+      payerName = view.episode.payerName ?? ""
+      if let used = latestAssertion(view.assertions, key: "usedInsurance")?.value.boolValue {
+        usedInsurance = used ? .yes : .no
+      }
+      if let cents = latestAssertion(view.assertions, key: "goodFaithEstimateCents")?.value.intValue {
+        estimateDollars = String(format: "%.2f", Double(cents) / 100)
+      }
+      initialBillDate = latestAssertion(view.assertions, key: "initialBillDate")?.value.stringValue ?? ""
+      denialReason = latestAssertion(view.assertions, key: "denialReason")?.value.stringValue ?? ""
+      appealDeadline = latestAssertion(view.assertions, key: "appealDeadline")?.value.stringValue ?? ""
+    }
   }
 }
 

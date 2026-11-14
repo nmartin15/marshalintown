@@ -1,3 +1,4 @@
+import Foundation
 import MarshalRecords
 
 public struct LetterDraft: Sendable {
@@ -145,6 +146,241 @@ public func callCard(view: CaseView, today: String) -> LetterDraft {
     You decide what to say. This is not legal, medical, or financial advice.
     """
   )
+}
+
+public func gfeDisputeLetter(view: CaseView, today: String) -> LetterDraft {
+  var missingFacts: [String] = []
+  if view.episode.providerName == nil && view.episode.facilityName == nil {
+    missingFacts.append("provider name")
+  }
+  let estimate = latestAssertion(view.assertions, key: "goodFaithEstimateCents")?.value.intValue
+  if estimate == nil { missingFacts.append("the written good faith estimate amount") }
+  let billed = billedTotal(view)
+  if billed == nil { missingFacts.append("the total billed charges") }
+  let protection = view.runs.last?.protections.first { $0.id == "gfe-dispute" }
+  if protection?.applies != .yes && protection?.applies != .maybe {
+    missingFacts.append("facts that meet the $400 good faith estimate gap")
+  }
+  if !missingFacts.isEmpty { return LetterDraft(missingFacts: missingFacts) }
+
+  let who = view.episode.providerName ?? view.episode.facilityName!
+  let estimateText = formatCents(estimate!)
+  let billedText = formatCents(billed!)
+  let gap = formatCents(billed! - estimate!)
+  let billDate = latestAssertion(view.assertions, key: "initialBillDate")?.value.stringValue
+    ?? "the date on the first bill"
+  return LetterDraft(
+    missingFacts: missingFacts,
+    body: """
+    \(today.prefix(10))
+
+    Billing department
+    \(who)
+
+    Hello,
+
+    I did not use insurance for this care. You gave me a written good faith estimate of \(estimateText). The bill is \(billedText), which is \(gap) more than that estimate.
+
+    \(accountBlock(view))
+    Date of the first bill: \(billDate)
+
+    Please confirm whether you will start the federal patient-provider dispute process under 45 CFR 149.620, or send me the form to start it. I understand there is a $25 fee for that process.
+
+    I will write my name and address on this letter before I send it. This is not legal advice.
+
+    Thank you.
+    """
+  )
+}
+
+public func nsaInquiryLetter(view: CaseView, today: String) -> LetterDraft {
+  var missingFacts: [String] = []
+  if view.episode.providerName == nil && view.episode.facilityName == nil {
+    missingFacts.append("provider name")
+  }
+  if view.profile.coverage == .unknown { missingFacts.append("coverage") }
+  if view.episode.careSetting == nil { missingFacts.append("how the care was delivered") }
+  let protection = view.runs.last?.protections.first { $0.id == "nsa-balance-billing" }
+  if protection?.applies == .no {
+    missingFacts.append("facts that could support surprise-bill protection")
+  }
+  if !missingFacts.isEmpty { return LetterDraft(missingFacts: missingFacts) }
+
+  let who = view.episode.providerName ?? view.episode.facilityName!
+  let setting = view.episode.careSetting.map(careSettingWords) ?? "this visit"
+  let network = view.episode.network.map(networkWords) ?? "network status not entered"
+  return LetterDraft(
+    missingFacts: missingFacts,
+    body: """
+    \(today.prefix(10))
+
+    Billing department
+    \(who)
+
+    Hello,
+
+    Please review whether the No Surprises Act limits what I can be billed for this visit.
+
+    \(accountBlock(view))
+    Kind of visit: \(setting)
+    Network: \(network)
+
+    Please tell me in writing whether this charge is protected under the No Surprises Act, and what amount, if any, I still owe as my cost sharing.
+
+    I will write my name and address on this letter before I send it. This is not a federal complaint and not legal advice.
+
+    Thank you.
+    """
+  )
+}
+
+public func appealDenialLetter(view: CaseView, today: String) -> LetterDraft {
+  var missingFacts: [String] = []
+  let hasDenial = view.documents.contains { $0.kind == .denial }
+  if !hasDenial { missingFacts.append("a denial letter on this case") }
+  if view.episode.payerName == nil { missingFacts.append("the insurer or plan name") }
+  let reason = latestAssertion(view.assertions, key: "denialReason")?.value.stringValue
+  if reason == nil { missingFacts.append("the denial reason printed on the letter") }
+  let deadline = latestAssertion(view.assertions, key: "appealDeadline")?.value.stringValue
+  if deadline == nil { missingFacts.append("the appeal deadline") }
+  if !missingFacts.isEmpty { return LetterDraft(missingFacts: missingFacts) }
+
+  let payer = view.episode.payerName!
+  return LetterDraft(
+    missingFacts: missingFacts,
+    body: """
+    \(today.prefix(10))
+
+    Appeals
+    \(payer)
+
+    Hello,
+
+    Please treat this as an appeal of the denial on my claim.
+
+    \(accountBlock(view))
+    Denial reason on your letter: \(reason!)
+    Appeal deadline on your letter: \(deadline!)
+
+    Please send a written decision and the next review step if this appeal is denied. I will write my name and address on this letter before I send it. This is not legal advice.
+
+    Thank you.
+    """
+  )
+}
+
+/// Next steps the phone can offer for this case, including actions whose letter is not ready yet.
+public func nextSteps(for view: CaseView) -> [NextStep] {
+  var steps: [NextStep] = []
+  let kinds = Set(view.runs.last?.findings.flatMap(\.supportsActions) ?? [])
+  let gfe = view.runs.last?.protections.first { $0.id == "gfe-dispute" }
+  let nsa = view.runs.last?.protections.first { $0.id == "nsa-balance-billing" }
+  let today = ISO8601DateFormatter().string(from: Date())
+
+  if kinds.contains(.requestItemizedBill) || view.lines.isEmpty {
+    let draft = itemizedBillLetter(view: view, today: today)
+    steps.append(step(.requestItemizedBill, draft: draft))
+  }
+  if kinds.contains(.requestCharityCare) || charityCareLetter(view: view, today: today).body != nil {
+    let draft = charityCareLetter(view: view, today: today)
+    if draft.body != nil || view.profile.state == "WA" {
+      steps.append(step(.requestCharityCare, draft: draft))
+    }
+  }
+  if kinds.contains(.disputeProviderBill) {
+    steps.append(step(.disputeProviderBill, draft: disputeProviderLetter(view: view, today: today)))
+  }
+  if gfe?.applies == .yes || gfe?.applies == .maybe {
+    steps.append(step(.gfeDispute, draft: gfeDisputeLetter(view: view, today: today)))
+  }
+  if nsa?.applies == .yes || nsa?.applies == .maybe {
+    steps.append(step(.nsaComplaint, draft: nsaInquiryLetter(view: view, today: today)))
+  }
+  if view.documents.contains(where: { $0.kind == .denial }) {
+    steps.append(step(.appealInsurerDenial, draft: appealDenialLetter(view: view, today: today)))
+  }
+  return steps
+}
+
+public struct NextStep: Sendable, Equatable, Identifiable {
+  public var id: ActionKind { kind }
+  public var kind: ActionKind
+  public var title: String
+  public var detail: String
+  public var letterReady: Bool
+  public var missingFacts: [String]
+
+  public init(kind: ActionKind, title: String, detail: String, letterReady: Bool, missingFacts: [String]) {
+    self.kind = kind
+    self.title = title
+    self.detail = detail
+    self.letterReady = letterReady
+    self.missingFacts = missingFacts
+  }
+}
+
+private func step(_ kind: ActionKind, draft: LetterDraft) -> NextStep {
+  let copy = actionCopy(kind)
+  let ready = draft.body != nil
+  let detail: String
+  if ready {
+    detail = copy.detail
+  } else if draft.missingFacts.isEmpty {
+    detail = "The letter for this step is not ready."
+  } else {
+    detail = "Letter not ready. Still needed: \(draft.missingFacts.joined(separator: ", "))."
+  }
+  return NextStep(
+    kind: kind,
+    title: copy.title,
+    detail: detail,
+    letterReady: ready,
+    missingFacts: draft.missingFacts
+  )
+}
+
+private func actionCopy(_ kind: ActionKind) -> (title: String, detail: String) {
+  switch kind {
+  case .requestItemizedBill:
+    return ("Ask for an itemized bill", "Ask the provider for every charge on its own line, with the code, the date, and the amount.")
+  case .requestCharityCare:
+    return ("Ask the hospital about charity care", "Ask for the charity care application. The hospital checks income. This screen is not an approval.")
+  case .disputeProviderBill:
+    return ("Question a charge with the provider", "Ask the billing office about the charge, and keep a copy of what you sent.")
+  case .appealInsurerDenial:
+    return ("Appeal a denial with the insurer", "An appeal needs the denial reason and the deadline.")
+  case .nsaComplaint:
+    return ("Ask about a surprise bill", "Federal surprise-bill rules depend on the kind of visit and the network. Confirm the facts before you file.")
+  case .gfeDispute:
+    return ("Compare the bill with your good faith estimate", "If you did not use insurance, a bill at least $400 over the estimate may qualify for a federal dispute.")
+  }
+}
+
+private func billedTotal(_ view: CaseView) -> Int? {
+  for extraction in view.extractions {
+    if let billed = extraction.totals?.billedCents { return billed }
+  }
+  if !view.lines.isEmpty, view.lines.allSatisfy({ $0.billedCents != nil }) {
+    return view.lines.reduce(0) { $0 + ($1.billedCents ?? 0) }
+  }
+  return nil
+}
+
+private func careSettingWords(_ setting: CareSetting) -> String {
+  switch setting {
+  case .emergency: return "emergency care"
+  case .scheduled: return "scheduled care"
+  case .groundAmbulance: return "ground ambulance"
+  case .unknown: return "visit type not confirmed"
+  }
+}
+
+private func networkWords(_ network: NetworkStatus) -> String {
+  switch network {
+  case .in: return "in network"
+  case .out: return "out of network"
+  case .unknown: return "network not confirmed"
+  }
 }
 
 private func disputeFindings(_ view: CaseView) -> [Finding] {

@@ -92,6 +92,8 @@ struct RootView: View {
       )
     case .chooseEnvelope(let caseId, let isSample):
       ChooseEnvelopeScreen(model: model, caseId: caseId, isSample: isSample)
+    case .facts(let caseId, _, let isSample):
+      FactsScreen(model: model, caseId: caseId, isSample: isSample)
     case .saved(let pages):
       SavedScreen(
         pages: pages,

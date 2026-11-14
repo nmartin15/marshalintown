@@ -383,6 +383,28 @@ public struct DocumentRecord: Codable, Sendable, Equatable {
   public var sha256: String
   public var capturedAt: String
   public var blobPath: String
+
+  public init(
+    id: String,
+    caseId: String,
+    kind: DocumentKind,
+    filename: String,
+    mime: String,
+    byteLength: Int,
+    sha256: String,
+    capturedAt: String,
+    blobPath: String
+  ) {
+    self.id = id
+    self.caseId = caseId
+    self.kind = kind
+    self.filename = filename
+    self.mime = mime
+    self.byteLength = byteLength
+    self.sha256 = sha256
+    self.capturedAt = capturedAt
+    self.blobPath = blobPath
+  }
 }
 
 public struct PageRecord: Codable, Sendable, Equatable {
@@ -544,6 +566,13 @@ public struct Assertion: Codable, Sendable, Equatable {
   public var key: String
   public var value: JSONValue
   public var at: String
+
+  public init(id: String, key: String, value: JSONValue, at: String) {
+    self.id = id
+    self.key = key
+    self.value = value
+    self.at = at
+  }
 }
 
 public struct Evidence: Codable, Sendable, Equatable {
@@ -808,6 +837,30 @@ public struct ActionRecord: Codable, Sendable, Equatable {
   public var createdAt: String
   public var updatedAt: String
   public var sentAt: String?
+
+  public init(
+    id: String,
+    caseId: String,
+    kind: ActionKind,
+    basedOnRunId: String,
+    revision: Int,
+    body: String,
+    state: ActionState,
+    createdAt: String,
+    updatedAt: String,
+    sentAt: String? = nil
+  ) {
+    self.id = id
+    self.caseId = caseId
+    self.kind = kind
+    self.basedOnRunId = basedOnRunId
+    self.revision = revision
+    self.body = body
+    self.state = state
+    self.createdAt = createdAt
+    self.updatedAt = updatedAt
+    self.sentAt = sentAt
+  }
 }
 
 public struct Job: Codable, Sendable, Equatable {
@@ -902,6 +955,36 @@ public struct CaseView: Sendable {
   public var jobs: [Job]
   public var disclosures: [Disclosure]
   public var status: CaseStatus
+
+  public init(
+    caseId: String,
+    episode: Episode,
+    profile: HouseholdProfile,
+    documents: [DocumentRecord],
+    pages: [PageRecord],
+    lines: [ResolvedLine],
+    extractions: [ExtractionRecord],
+    assertions: [Assertion],
+    runs: [AnalysisRun],
+    actions: [ActionRecord],
+    jobs: [Job],
+    disclosures: [Disclosure],
+    status: CaseStatus
+  ) {
+    self.caseId = caseId
+    self.episode = episode
+    self.profile = profile
+    self.documents = documents
+    self.pages = pages
+    self.lines = lines
+    self.extractions = extractions
+    self.assertions = assertions
+    self.runs = runs
+    self.actions = actions
+    self.jobs = jobs
+    self.disclosures = disclosures
+    self.status = status
+  }
 }
 
 public struct AnalysisInput: Sendable {

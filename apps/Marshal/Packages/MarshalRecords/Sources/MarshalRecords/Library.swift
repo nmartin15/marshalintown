@@ -250,6 +250,57 @@ public final class Library: @unchecked Sendable {
     return correction
   }
 
+  public func assertFact(caseId: String, key: String, value: JSONValue) async throws -> Assertion {
+    _ = try await requireCase(caseId)
+    let assertion = Assertion(id: id(), key: key, value: value, at: now())
+    var assertions: [Assertion] = try await readList(ArchivePaths.assertions(caseId))
+    assertions.append(assertion)
+    try await StoreJSON.write(store, ArchivePaths.assertions(caseId), assertions)
+    try await activity("assertFact", caseId: caseId, ids: [assertion.id])
+    return assertion
+  }
+
+  public func saveAction(
+    caseId: String,
+    kind: ActionKind,
+    basedOnRunId: String,
+    body: String
+  ) async throws -> ActionRecord {
+    _ = try await requireCase(caseId)
+    guard let run: AnalysisRun = try await StoreJSON.read(store, ArchivePaths.run(caseId, basedOnRunId)) else {
+      throw ArchiveError("That analysis run is not in this case.")
+    }
+    _ = run
+    let stamp = now()
+    let action = ActionRecord(
+      id: id(),
+      caseId: caseId,
+      kind: kind,
+      basedOnRunId: basedOnRunId,
+      revision: 1,
+      body: body,
+      state: .draft,
+      createdAt: stamp,
+      updatedAt: stamp
+    )
+    try await StoreJSON.write(store, ArchivePaths.action(caseId, action.id), action)
+    try await activity("saveAction", caseId: caseId, ids: [action.id])
+    return action
+  }
+
+  public func markActionSent(caseId: String, actionId: String) async throws -> ActionRecord {
+    guard var action: ActionRecord = try await StoreJSON.read(store, ArchivePaths.action(caseId, actionId)) else {
+      throw ArchiveError("That letter is not in this case.")
+    }
+    let stamp = now()
+    action.state = .sent
+    action.sentAt = stamp
+    action.updatedAt = stamp
+    try await StoreJSON.write(store, ArchivePaths.action(caseId, action.id), action)
+    try await activity("markActionSent", caseId: caseId, ids: [action.id])
+    return action
+  }
+
   public func saveRun(caseId: String, draft: AnalysisRunDraft) async throws -> AnalysisRun {
     _ = try await requireCase(caseId)
     let run = AnalysisRun(

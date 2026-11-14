@@ -19,6 +19,8 @@ final class SampleFlowUITests: XCTestCase {
     XCTAssertTrue(found, "Expected a letter CTA after the sample bill ran.")
 
     XCTAssertTrue(app.staticTexts["might be a billing mistake."].exists)
+    XCTAssertTrue(app.staticTexts["Next steps"].waitForExistence(timeout: 2))
+    XCTAssertTrue(app.buttons["Add facts"].exists)
     XCTAssertTrue(app.buttons["Add a later envelope"].exists)
   }
 }

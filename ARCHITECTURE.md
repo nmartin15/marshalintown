@@ -116,11 +116,11 @@ Action kinds reserved now:
 | `request_itemized_bill` | Letter |
 | `request_charity_care` | Letter asking for the hospital's application |
 | `dispute_provider_bill` | Letter that names the line, plus a call card with the same facts |
-| `appeal_insurer_denial` | Named only |
-| `nsa_complaint` | Named only |
-| `gfe_dispute` | Named only |
+| `appeal_insurer_denial` | Letter when a denial is on the case and the reason plus deadline are entered |
+| `nsa_complaint` | Inquiry letter when surprise-bill protection is yes or maybe |
+| `gfe_dispute` | Letter when the $400 good faith estimate gap facts are on the case |
 
-An action kind that has no letter yet still appears as a next step. The app says the letter is not ready. It does not invent one.
+An action kind that has no letter yet still appears as a next step. The app says the letter is not ready and lists the missing facts. It does not invent one.
 
 ## Analyzers
 

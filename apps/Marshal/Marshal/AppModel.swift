@@ -41,6 +41,7 @@ enum Screen: Equatable {
   case preview(CapturedPhoto, append: BillPages?)
   case previewEnvelope(CapturedPhoto, EnvelopeTarget)
   case chooseEnvelope(caseId: String, isSample: Bool)
+  case facts(caseId: String, libraryToken: UUID, isSample: Bool)
   case saved(BillPages)
   case reading(BillPages)
   case review(caseId: String, libraryToken: UUID, isSample: Bool)
@@ -365,6 +366,128 @@ final class AppModel: ObservableObject {
   }
 
   func finishReview(caseId: String, isSample: Bool) async {
+    await reanalyze(caseId: caseId, isSample: isSample)
+  }
+
+  func openLatestCase() async {
+    errorMessage = nil
+    isBusy = true
+    defer { isBusy = false }
+    do {
+      let library = try await session.ensureLibrary()
+      guard let caseId = try await library.listCaseIds().last else {
+        errorMessage = "There is no case on this phone yet."
+        return
+      }
+      resultsLibrary = library
+      resultsToken = UUID()
+      let view = try await library.project(caseId: caseId)
+      if view.runs.isEmpty {
+        screen = .review(caseId: caseId, libraryToken: resultsToken, isSample: false)
+      } else {
+        screen = .results(caseId: caseId, libraryToken: resultsToken, isSample: false)
+      }
+    } catch {
+      errorMessage = error.localizedDescription
+    }
+  }
+
+  func saveFacts(
+    caseId: String,
+    isSample: Bool,
+    coverage: CoverageKind,
+    careSetting: CareSetting?,
+    network: NetworkStatus?,
+    usedInsurance: Bool?,
+    estimateDollars: String,
+    initialBillDate: String,
+    denialReason: String,
+    appealDeadline: String,
+    payerName: String
+  ) async {
+    errorMessage = nil
+    isBusy = true
+    defer { isBusy = false }
+    do {
+      let library: Library
+      if let resultsLibrary {
+        library = resultsLibrary
+      } else {
+        library = try await session.ensureLibrary()
+        resultsLibrary = library
+      }
+
+      var profile = try await library.getProfile()
+      profile.coverage = coverage
+      if profile.state == nil { profile.state = "WA" }
+      try await library.setProfile(profile)
+
+      let episode = Episode(
+        payerName: payerName.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty,
+        careSetting: careSetting,
+        network: network
+      )
+      _ = try await library.updateEpisode(caseId: caseId, episode: episode)
+
+      if let usedInsurance {
+        _ = try await library.assertFact(caseId: caseId, key: "usedInsurance", value: .bool(usedInsurance))
+      }
+      if let cents = dollarsToCents(estimateDollars) {
+        _ = try await library.assertFact(caseId: caseId, key: "goodFaithEstimateCents", value: .number(Double(cents)))
+      }
+      if let date = initialBillDate.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty {
+        _ = try await library.assertFact(caseId: caseId, key: "initialBillDate", value: .string(date))
+      }
+      if let reason = denialReason.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty {
+        _ = try await library.assertFact(caseId: caseId, key: "denialReason", value: .string(reason))
+      }
+      if let deadline = appealDeadline.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty {
+        _ = try await library.assertFact(caseId: caseId, key: "appealDeadline", value: .string(deadline))
+      }
+
+      await reanalyze(caseId: caseId, isSample: isSample)
+    } catch {
+      errorMessage = error.localizedDescription
+    }
+  }
+
+  func letterPages(for view: CaseView) -> [LetterPage] {
+    let today = ISO8601DateFormatter().string(from: Date())
+    var pages: [LetterPage] = []
+    let dispute = disputeProviderLetter(view: view, today: today)
+    let card = callCard(view: view, today: today)
+    let itemized = itemizedBillLetter(view: view, today: today)
+    let charity = charityCareLetter(view: view, today: today)
+    let gfe = gfeDisputeLetter(view: view, today: today)
+    let nsa = nsaInquiryLetter(view: view, today: today)
+    let appeal = appealDenialLetter(view: view, today: today)
+    let kinds = Set(view.runs.last?.findings.flatMap(\.supportsActions) ?? [])
+    let send = "Add your name before you send it. You decide."
+    if let body = dispute.body {
+      pages.append(LetterPage(title: "The charge", body: body, filename: "question-a-charge.txt", note: send))
+    }
+    if let body = card.body {
+      pages.append(LetterPage(title: "Call card", body: body, filename: "call-card.txt", note: "Keep this if you call. You decide what to say."))
+    }
+    if let body = itemized.body, kinds.contains(.requestItemizedBill) || view.lines.isEmpty {
+      pages.append(LetterPage(title: "Itemized bill", body: body, filename: "itemized-bill.txt", note: send))
+    }
+    if let body = charity.body {
+      pages.append(LetterPage(title: "Charity care", body: body, filename: "charity-care.txt", note: send))
+    }
+    if let body = gfe.body {
+      pages.append(LetterPage(title: "Good faith estimate", body: body, filename: "gfe-dispute.txt", note: send))
+    }
+    if let body = nsa.body {
+      pages.append(LetterPage(title: "Surprise bill", body: body, filename: "surprise-bill.txt", note: send))
+    }
+    if let body = appeal.body {
+      pages.append(LetterPage(title: "Appeal", body: body, filename: "appeal.txt", note: send))
+    }
+    return pages
+  }
+
+  private func reanalyze(caseId: String, isSample: Bool) async {
     errorMessage = nil
     isBusy = true
     defer { isBusy = false }
@@ -388,33 +511,10 @@ final class AppModel: ObservableObject {
     }
   }
 
-  func letterPages(for view: CaseView) -> [LetterPage] {
-    let today = ISO8601DateFormatter().string(from: Date())
-    var pages: [LetterPage] = []
-    let dispute = disputeProviderLetter(view: view, today: today)
-    let card = callCard(view: view, today: today)
-    let itemized = itemizedBillLetter(view: view, today: today)
-    let charity = charityCareLetter(view: view, today: today)
-    let kinds = Set(view.runs.last?.findings.flatMap(\.supportsActions) ?? [])
-    let send = "Add your name before you send it. You decide."
-    if let body = dispute.body {
-      pages.append(LetterPage(title: "The charge", body: body, filename: "question-a-charge.txt", note: send))
-    }
-    if let body = card.body {
-      pages.append(LetterPage(title: "Call card", body: body, filename: "call-card.txt", note: "Keep this if you call. You decide what to say."))
-    }
-    if let body = itemized.body, kinds.contains(.requestItemizedBill) || view.lines.isEmpty {
-      pages.append(LetterPage(title: "Itemized bill", body: body, filename: "itemized-bill.txt", note: send))
-    }
-    if let body = charity.body {
-      pages.append(LetterPage(title: "Charity care", body: body, filename: "charity-care.txt", note: send))
-    }
-    return pages
-  }
-
   private var currentIsSample: Bool {
     switch screen {
-    case .review(_, _, let isSample), .results(_, _, let isSample), .chooseEnvelope(_, let isSample):
+    case .review(_, _, let isSample), .results(_, _, let isSample), .chooseEnvelope(_, let isSample),
+         .facts(_, _, let isSample):
       return isSample
     case .saved(let pages):
       return pages.isSample
@@ -422,6 +522,20 @@ final class AppModel: ObservableObject {
       return false
     }
   }
+}
+
+private extension String {
+  var nilIfEmpty: String? {
+    let trimmed = trimmingCharacters(in: .whitespacesAndNewlines)
+    return trimmed.isEmpty ? nil : trimmed
+  }
+}
+
+private func dollarsToCents(_ raw: String) -> Int? {
+  let cleaned = raw.replacingOccurrences(of: "$", with: "").replacingOccurrences(of: ",", with: "")
+    .trimmingCharacters(in: .whitespaces)
+  guard !cleaned.isEmpty, let value = Double(cleaned) else { return nil }
+  return Int((value * 100).rounded())
 }
 
 private func filename(for kind: DocumentKind) -> String {

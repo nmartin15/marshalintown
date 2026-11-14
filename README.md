@@ -27,6 +27,7 @@ The archive format, the commands that change it, and the first analyzers:
 - a No Surprises Act screening
 - an itemized-bill letter and a charity-care application request
 - a letter that names a specific charge, and a call card with the same facts
+- next-step cards for good faith estimate, surprise-bill inquiry, and insurer appeal when the facts support them
 
 The patient path, including how long each step takes without Marshal and with it, is [docs/hospital-bill-flow.md](docs/hospital-bill-flow.md).
 
