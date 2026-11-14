@@ -268,6 +268,38 @@ final class AppModel: ObservableObject {
     showCamera = true
   }
 
+  func useBundledSampleEob(caseId: String, isSample: Bool) async {
+    errorMessage = nil
+    isBusy = true
+    defer { isBusy = false }
+    do {
+      guard let eobData = bundledSampleData(name: "fake-eob") else {
+        throw ArchiveError("The sample EOB photo is missing from this build.")
+      }
+      let previewURL = try session.savePhotoPreview(eobData)
+      let library = try await session.ensureLibrary()
+      resultsLibrary = library
+      let added = try await library.addDocument(
+        caseId: caseId,
+        kind: .eob,
+        filename: "fake-eob.png",
+        mime: "image/png",
+        bytes: eobData
+      )
+      screen = .saved(
+        BillPages(
+          caseId: added.caseId,
+          documentId: added.document.id,
+          pageCount: 1,
+          photoURL: previewURL,
+          isSample: isSample
+        )
+      )
+    } catch {
+      errorMessage = error.localizedDescription
+    }
+  }
+
   func finishBill(_ pages: BillPages, useLayoutOcr: Bool = false) async {
     errorMessage = nil
     guard !pages.caseId.isEmpty, !pages.documentId.isEmpty else {

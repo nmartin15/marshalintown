@@ -522,6 +522,24 @@ struct ChooseEnvelopeScreen: View {
             .font(.system(size: 17))
             .foregroundStyle(MarshalTheme.ink.opacity(0.9))
 
+          Button {
+            Task { await model.useBundledSampleEob(caseId: caseId, isSample: isSample) }
+          } label: {
+            VStack(alignment: .leading, spacing: 4) {
+              Text("Use sample EOB photo")
+                .font(.system(size: 20, weight: .bold))
+                .foregroundStyle(MarshalTheme.ink)
+              Text("Invented explanation of benefits — no camera needed.")
+                .font(.system(size: 15))
+                .foregroundStyle(MarshalTheme.muted)
+                .multilineTextAlignment(.leading)
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(MarshalTheme.quietWash, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+          }
+          .accessibilityLabel("Use sample EOB photo")
+
           ForEach(options, id: \.0) { kind, title, subtitle in
             Button {
               model.startEnvelope(caseId: caseId, kind: kind, isSample: isSample)
@@ -539,6 +557,7 @@ struct ChooseEnvelopeScreen: View {
               .frame(maxWidth: .infinity, alignment: .leading)
               .background(MarshalTheme.white, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
             }
+            .accessibilityLabel(title)
           }
         }
         .padding(.horizontal, 18)

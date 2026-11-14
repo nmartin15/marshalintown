@@ -18,7 +18,7 @@ First launch may ask for state / household / coverage; tap **Skip for now** if y
 
 ### 3. Bundled fake photos (Vision path, no inventing)
 
-Repo copies live under [`docs/sample-bills/`](docs/sample-bills) and ship in the app as [`apps/Marshal/Marshal/SampleBills/`](apps/Marshal/Marshal/SampleBills). On the home screen, tap **Use sample photos** → **That's the whole bill** / **Read on this phone** → check lines → continue. Optional: photograph `fake-eob.png` later via **Add a later envelope**.
+Repo copies live under [`docs/sample-bills/`](docs/sample-bills) and ship in the app as [`apps/Marshal/Marshal/SampleBills/`](apps/Marshal/Marshal/SampleBills). On the home screen, tap **Use sample photos** → **That's the whole bill** / **Read on this phone** → check lines → continue. Optional: **Add a later envelope** → **Use sample EOB photo** (or photograph `fake-eob.png`) → **Match EOB lines**.
 
 ### 4. Fake bill recipe (camera / invent your own)
 
