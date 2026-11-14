@@ -363,6 +363,30 @@ public final class Library: @unchecked Sendable {
     try await store.readBytes(path)
   }
 
+  public func recordDisclosure(
+    caseId: String,
+    vendor: String,
+    purpose: String,
+    categories: [String],
+    documentIds: [String]? = nil
+  ) async throws -> Disclosure {
+    _ = try await requireCase(caseId)
+    let disclosure = Disclosure(
+      id: id(),
+      at: now(),
+      vendor: vendor,
+      purpose: purpose,
+      categories: categories,
+      caseId: caseId,
+      documentIds: documentIds
+    )
+    var disclosures: [Disclosure] = try await readList(ArchivePaths.disclosures(caseId))
+    disclosures.append(disclosure)
+    try await StoreJSON.write(store, ArchivePaths.disclosures(caseId), disclosures)
+    try await activity("recordDisclosure", caseId: caseId, ids: [disclosure.id])
+    return disclosure
+  }
+
   public func exportBundle(passphrase: String? = nil) async throws -> ArchiveBundle {
     try await activity("exportBundle")
     return try await MarshalRecords.exportBundle(store: store, passphrase: passphrase)

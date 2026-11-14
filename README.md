@@ -10,8 +10,9 @@ The shipping phone UI is the SwiftUI app in [`apps/Marshal`](apps/Marshal). Open
 
 - **Sample bill** runs the analyzers and drafts letters / a call card.
 - **Camera** saves bill pages into the local archive on this phone.
-- **Photo read** uses on-device Apple Vision (tokens + boxes stay on the phone). You confirm shaky lines, then the same analyzers run.
-- **Later envelopes** (itemized, EOB, statement, denial, other) attach to the same case and re-run checks. Cloud layout-OCR vendors are not wired yet.
+- **Photo read** uses on-device Apple Vision by default (tokens + boxes stay on the phone). You confirm shaky lines, then the same analyzers run.
+- **Optional layout OCR** (Azure Document Intelligence) can be enabled with local credentials. Each page is logged with `recordDisclosure` before it leaves the phone.
+- **Later envelopes** (itemized, EOB, statement, denial, other) attach to the same case and re-run checks.
 
 Swift packages under `apps/Marshal/Packages/` port the archive and analyzers used by the sample and photo paths.
 

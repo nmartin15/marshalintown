@@ -194,8 +194,10 @@ struct PreviewScreen: View {
 struct SavedScreen: View {
   let pages: BillPages
   let canAdd: Bool
+  let layoutOcrAvailable: Bool
   let onAdd: () -> Void
-  let onLetter: () -> Void
+  let onReadOnDevice: () -> Void
+  let onSendForLayout: () -> Void
   let onHome: () -> Void
 
   var body: some View {
@@ -235,7 +237,7 @@ struct SavedScreen: View {
           .foregroundStyle(MarshalTheme.ink.opacity(0.9))
         }
         .padding(.horizontal, 18)
-        .padding(.bottom, 160)
+        .padding(.bottom, 200)
       }
 
       VStack(spacing: 10) {
@@ -247,11 +249,24 @@ struct SavedScreen: View {
             .padding(.vertical, 16)
             .background(MarshalTheme.ink, in: Capsule())
         }
-        Button("That's the whole bill", action: onLetter)
+        Button(layoutOcrAvailable ? "Read on this phone" : "That's the whole bill", action: onReadOnDevice)
           .font(.system(size: 17, weight: .bold))
           .foregroundStyle(MarshalTheme.ink)
           .frame(maxWidth: .infinity)
           .padding(.vertical, 16)
+          .background(layoutOcrAvailable ? MarshalTheme.quietWash : Color.clear, in: Capsule())
+        if layoutOcrAvailable {
+          Button("Send pages for layout read", action: onSendForLayout)
+            .font(.system(size: 17, weight: .bold))
+            .foregroundStyle(MarshalTheme.white)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 16)
+            .background(MarshalTheme.ink, in: Capsule())
+          Text("A disclosure is logged before each page leaves this phone. You choose.")
+            .font(.system(size: 13))
+            .foregroundStyle(MarshalTheme.muted)
+            .multilineTextAlignment(.center)
+        }
       }
       .padding(.horizontal, 18)
       .padding(.bottom, 18)
@@ -262,14 +277,20 @@ struct SavedScreen: View {
 }
 
 struct ReadingScreen: View {
+  let layoutOcr: Bool
+
   var body: some View {
     VStack(spacing: 16) {
       ProgressView()
         .tint(MarshalTheme.ink)
-      Text("Reading the pages…")
+      Text(layoutOcr ? "Sending pages for layout read…" : "Reading the pages…")
         .font(.system(size: 20, weight: .bold))
         .foregroundStyle(MarshalTheme.ink)
-      Text("The text stays on this phone. Nothing is sent.")
+      Text(
+        layoutOcr
+          ? "Each page is logged in the disclosure list before it is sent. Tokens come back to this phone."
+          : "The text stays on this phone. Nothing is sent."
+      )
         .font(.system(size: 16))
         .foregroundStyle(MarshalTheme.muted)
         .multilineTextAlignment(.center)
@@ -605,6 +626,15 @@ struct ResultsScreen: View {
             }
           }
 
+          if !view.disclosures.isEmpty {
+            Text("Left this phone")
+              .font(.system(size: 20, weight: .bold))
+              .padding(.top, 8)
+            ForEach(view.disclosures) { disclosure in
+              DisclosureCard(disclosure: disclosure)
+            }
+          }
+
           let steps = nextSteps(for: view)
           if !steps.isEmpty {
             Text("Next steps")
@@ -795,6 +825,31 @@ struct DeadlineCard: View {
     .padding(16)
     .frame(maxWidth: .infinity, alignment: .leading)
     .background(MarshalTheme.hotWash, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+  }
+}
+
+struct DisclosureCard: View {
+  let disclosure: Disclosure
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 6) {
+      Text("Disclosure")
+        .font(.system(size: 12, weight: .bold))
+        .tracking(0.6)
+        .textCase(.uppercase)
+        .foregroundStyle(MarshalTheme.muted)
+      Text(disclosure.vendor)
+        .font(.system(size: 20, weight: .bold))
+      Text(disclosure.purpose.replacingOccurrences(of: "_", with: " "))
+        .font(.system(size: 16))
+        .foregroundStyle(Color(white: 0.16))
+      Text(disclosure.at)
+        .font(.system(size: 13))
+        .foregroundStyle(MarshalTheme.muted)
+    }
+    .padding(16)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(MarshalTheme.quietWash, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
   }
 }
 

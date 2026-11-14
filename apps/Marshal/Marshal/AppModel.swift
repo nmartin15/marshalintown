@@ -45,7 +45,7 @@ enum Screen: Equatable {
   case facts(caseId: String, libraryToken: UUID, isSample: Bool)
   case match(caseId: String, libraryToken: UUID, isSample: Bool)
   case saved(BillPages)
-  case reading(BillPages)
+  case reading(BillPages, layoutOcr: Bool)
   case review(caseId: String, libraryToken: UUID, isSample: Bool)
   case results(caseId: String, libraryToken: UUID, isSample: Bool)
   case letter([LetterPage], returnTo: ReturnTarget)
@@ -181,7 +181,7 @@ final class AppModel: ObservableObject {
     showCamera = true
   }
 
-  func finishBill(_ pages: BillPages) async {
+  func finishBill(_ pages: BillPages, useLayoutOcr: Bool = false) async {
     errorMessage = nil
     guard !pages.caseId.isEmpty, !pages.documentId.isEmpty else {
       screen = .letter(
@@ -200,7 +200,7 @@ final class AppModel: ObservableObject {
     }
 
     isBusy = true
-    screen = .reading(pages)
+    screen = .reading(pages, layoutOcr: useLayoutOcr)
     defer { isBusy = false }
 
     do {
@@ -208,15 +208,40 @@ final class AppModel: ObservableObject {
       let view = try await library.project(caseId: pages.caseId)
       let documentPages = view.pages.filter { $0.documentId == pages.documentId }.sorted { $0.index < $1.index }
 
+      let layoutClient = useLayoutOcr ? LayoutOcrConfig.makeClient() : nil
+      if useLayoutOcr && layoutClient == nil {
+        throw ArchiveError("Cloud layout reading is not configured on this phone.")
+      }
+      let gated = layoutClient.map { DisclosureGatedLayoutReader(library: library, client: $0) }
+
       var allTokens: [OcrToken] = []
       var allLines: [LineDraft] = []
       var lineNumber = 1
+      let reader: ExtractionReader
+      let method: ExtractionMethod
+      if let layoutClient {
+        reader = ExtractionReader(vendor: layoutClient.vendor, model: layoutClient.model)
+        method = .layoutOcr
+      } else {
+        reader = ExtractionReader(vendor: "apple-vision", model: "VNRecognizeTextRequest")
+        method = .vision
+      }
 
       for page in documentPages {
-        guard let bytes = try await library.readBytes(path: page.blobPath),
-              let image = UIImage(data: bytes)
-        else { continue }
-        let tokens = try await VisionBillReader.tokens(from: image, pageIndex: page.index)
+        guard let bytes = try await library.readBytes(path: page.blobPath) else { continue }
+        let tokens: [OcrToken]
+        if let gated {
+          let result = try await gated.readPage(
+            caseId: pages.caseId,
+            documentId: pages.documentId,
+            imageData: bytes,
+            pageIndex: page.index
+          )
+          tokens = result.tokens
+        } else {
+          guard let image = UIImage(data: bytes) else { continue }
+          tokens = try await VisionBillReader.tokens(from: image, pageIndex: page.index)
+        }
         allTokens.append(contentsOf: tokens)
         let drafts = linesFromTokens(tokens, pageIndex: page.index)
         for var draft in drafts {
@@ -255,8 +280,8 @@ final class AppModel: ObservableObject {
       _ = try await library.saveExtraction(
         caseId: pages.caseId,
         documentId: pages.documentId,
-        method: .vision,
-        reader: ExtractionReader(vendor: "apple-vision", model: "VNRecognizeTextRequest"),
+        method: method,
+        reader: reader,
         warnings: allLines.isEmpty ? ["No charge lines could be grouped from the page text."] : nil,
         tokens: allTokens,
         totals: totals,
@@ -264,7 +289,6 @@ final class AppModel: ObservableObject {
       )
 
       if allLines.isEmpty {
-        // Summary / reply with no lines: still run analyzers, then show results.
         _ = try await analyzeCase(
           library: library,
           caseId: pages.caseId,

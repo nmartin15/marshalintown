@@ -549,6 +549,7 @@ public enum ExtractionMethod: String, Codable, Sendable {
   case fixture
   case pdfText = "pdf-text"
   case vision
+  case layoutOcr = "layout_ocr"
   case manual
   case text
 }
@@ -919,7 +920,7 @@ public struct Job: Codable, Sendable, Equatable {
   }
 }
 
-public struct Disclosure: Codable, Sendable, Equatable {
+public struct Disclosure: Codable, Sendable, Equatable, Identifiable {
   public var id: String
   public var at: String
   public var vendor: String
@@ -927,6 +928,24 @@ public struct Disclosure: Codable, Sendable, Equatable {
   public var categories: [String]
   public var caseId: String?
   public var documentIds: [String]?
+
+  public init(
+    id: String,
+    at: String,
+    vendor: String,
+    purpose: String,
+    categories: [String],
+    caseId: String? = nil,
+    documentIds: [String]? = nil
+  ) {
+    self.id = id
+    self.at = at
+    self.vendor = vendor
+    self.purpose = purpose
+    self.categories = categories
+    self.caseId = caseId
+    self.documentIds = documentIds
+  }
 }
 
 public enum CaseStatus: String, Codable, Sendable {

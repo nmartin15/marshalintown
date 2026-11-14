@@ -111,14 +111,18 @@ struct RootView: View {
       SavedScreen(
         pages: pages,
         canAdd: !pages.documentId.isEmpty,
+        layoutOcrAvailable: LayoutOcrConfig.isConfigured,
         onAdd: { model.showCamera = true },
-        onLetter: {
-          Task { await model.finishBill(pages) }
+        onReadOnDevice: {
+          Task { await model.finishBill(pages, useLayoutOcr: false) }
+        },
+        onSendForLayout: {
+          Task { await model.finishBill(pages, useLayoutOcr: true) }
         },
         onHome: { model.screen = .capture }
       )
-    case .reading:
-      ReadingScreen()
+    case .reading(_, let layoutOcr):
+      ReadingScreen(layoutOcr: layoutOcr)
     case .review(let caseId, _, let isSample):
       ReviewScreen(model: model, caseId: caseId, isSample: isSample)
     case .results(let caseId, _, let isSample):

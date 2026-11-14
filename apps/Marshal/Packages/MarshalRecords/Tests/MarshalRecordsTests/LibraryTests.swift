@@ -38,6 +38,26 @@ final class LibraryTests: XCTestCase {
     XCTAssertEqual(formatCents(301_000), "$3,010.00")
   }
 
+  func testRecordDisclosure() async throws {
+    let library = try await Library.create(store: MemoryStore())
+    let added = try await library.addDocument(
+      kind: .itemizedBill,
+      filename: "bill.jpg",
+      mime: "image/jpeg",
+      bytes: Data("page".utf8)
+    )
+    let disclosure = try await library.recordDisclosure(
+      caseId: added.caseId,
+      vendor: "azure-document-intelligence",
+      purpose: "layout_ocr_page",
+      categories: ["bill_page_image"],
+      documentIds: [added.document.id]
+    )
+    XCTAssertEqual(disclosure.vendor, "azure-document-intelligence")
+    let view = try await library.project(caseId: added.caseId)
+    XCTAssertEqual(view.disclosures.count, 1)
+  }
+
   func testCorrectLineOutranksExtraction() async throws {
     let library = try await Library.create(store: MemoryStore())
     let added = try await library.addDocument(

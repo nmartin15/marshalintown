@@ -12,6 +12,7 @@
 		270A474E62332B0457A9492F /* MarshalAnalyze in Frameworks */ = {isa = PBXBuildFile; productRef = F8AFE27F77BFC17D8C5F47FC /* MarshalAnalyze */; };
 		3F181EBF1814C98C9E9723F3 /* ArchiveSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9ECBC889B41B8B5B21213DFA /* ArchiveSession.swift */; };
 		4371F8E56B96DCACE49D3E7D /* MarshalRecords in Frameworks */ = {isa = PBXBuildFile; productRef = E2DD7ED5FF068351443C96DB /* MarshalRecords */; };
+		49911FCF57CD57523131EE70 /* LayoutOcrConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CA1EE17C1767DA582DF10BF /* LayoutOcrConfig.swift */; };
 		922159852CF56DB889FDBC6C /* Screens.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7AE1CE695C3994E88E7603D /* Screens.swift */; };
 		A29031E13529415DFC50A475 /* MarshalFixtures in Frameworks */ = {isa = PBXBuildFile; productRef = 21FEB7A5AC71A31D13DE7CC8 /* MarshalFixtures */; };
 		A5D5622EAEF773D6ECCA53E2 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 723F5D6B26D48EDE2E08CB07 /* Theme.swift */; };
@@ -19,6 +20,7 @@
 		CE9C01E050491829E5E19164 /* CameraPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8AAF01C9B8122C0DD7532719 /* CameraPicker.swift */; };
 		D0694348FA305B3222175836 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1357564DCDBCB7E3F7A6ED5B /* AppModel.swift */; };
 		E25FBBDA7187E6F0E2BEBDCE /* VisionBillReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2BFE3C34897B93D52372A25 /* VisionBillReader.swift */; };
+		FAE6B5F53CB087C0048065A9 /* AzureDocumentIntelligenceLayoutClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 929DB7E193752741BBEC1D72 /* AzureDocumentIntelligenceLayoutClient.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -37,6 +39,8 @@
 		68D5FF47F6C4481E803A33A2 /* MarshalAnalyze */ = {isa = PBXFileReference; lastKnownFileType = folder; name = MarshalAnalyze; path = Packages/MarshalAnalyze; sourceTree = SOURCE_ROOT; };
 		723F5D6B26D48EDE2E08CB07 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		8AAF01C9B8122C0DD7532719 /* CameraPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraPicker.swift; sourceTree = "<group>"; };
+		8CA1EE17C1767DA582DF10BF /* LayoutOcrConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LayoutOcrConfig.swift; sourceTree = "<group>"; };
+		929DB7E193752741BBEC1D72 /* AzureDocumentIntelligenceLayoutClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AzureDocumentIntelligenceLayoutClient.swift; sourceTree = "<group>"; };
 		97634BA70D0FC56694813C65 /* MarshalApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarshalApp.swift; sourceTree = "<group>"; };
 		9ECBC889B41B8B5B21213DFA /* ArchiveSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArchiveSession.swift; sourceTree = "<group>"; };
 		B4679901F8791297072834B9 /* Marshal.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Marshal.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -78,7 +82,9 @@
 				1357564DCDBCB7E3F7A6ED5B /* AppModel.swift */,
 				9ECBC889B41B8B5B21213DFA /* ArchiveSession.swift */,
 				F21933C8A92E6BDB4E12C82F /* Assets.xcassets */,
+				929DB7E193752741BBEC1D72 /* AzureDocumentIntelligenceLayoutClient.swift */,
 				8AAF01C9B8122C0DD7532719 /* CameraPicker.swift */,
+				8CA1EE17C1767DA582DF10BF /* LayoutOcrConfig.swift */,
 				97634BA70D0FC56694813C65 /* MarshalApp.swift */,
 				C7AE1CE695C3994E88E7603D /* Screens.swift */,
 				723F5D6B26D48EDE2E08CB07 /* Theme.swift */,
@@ -171,6 +177,7 @@
 						TestTargetID = 6AC930AC9F34C652AADDA920;
 					};
 					6AC930AC9F34C652AADDA920 = {
+						DevelopmentTeam = "";
 						ProvisioningStyle = Automatic;
 					};
 				};
@@ -226,7 +233,9 @@
 			files = (
 				D0694348FA305B3222175836 /* AppModel.swift in Sources */,
 				3F181EBF1814C98C9E9723F3 /* ArchiveSession.swift in Sources */,
+				FAE6B5F53CB087C0048065A9 /* AzureDocumentIntelligenceLayoutClient.swift in Sources */,
 				CE9C01E050491829E5E19164 /* CameraPicker.swift in Sources */,
+				49911FCF57CD57523131EE70 /* LayoutOcrConfig.swift in Sources */,
 				07CB92646348F2DFF252066A /* MarshalApp.swift in Sources */,
 				922159852CF56DB889FDBC6C /* Screens.swift in Sources */,
 				A5D5622EAEF773D6ECCA53E2 /* Theme.swift in Sources */,
@@ -251,9 +260,11 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
+				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Marshal;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Marshal photographs hospital bills and keeps the pages on this phone.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Marshal can open a bill photo you already saved on this phone.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -278,9 +289,11 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
+				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Marshal;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Marshal photographs hospital bills and keeps the pages on this phone.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Marshal can open a bill photo you already saved on this phone.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;

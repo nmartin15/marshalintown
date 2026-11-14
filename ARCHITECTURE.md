@@ -84,7 +84,7 @@ A hospital statement is not one page. A typical stay arrives as a summary page, 
 
 One photo is one page. `addDocument` stores the first page. `addPage` stores the next pages on that same document, in order. A document that has no page records yet is treated as a single page, so older archives still open.
 
-The number reader is a layout OCR service, not a chat model and not a plain text OCR pass. Azure Document Intelligence layout, Amazon Textract tables, and Google Document AI all return words with boxes and a confidence. Marshal does not call one of them yet. When it does, each page is a disclosure, logged before the bytes leave the phone.
+The number reader is a layout OCR service, not a chat model and not a plain text OCR pass. Azure Document Intelligence layout, Amazon Textract tables, and Google Document AI all return words with boxes and a confidence. On-device Apple Vision is the default. An optional Azure Document Intelligence `prebuilt-layout` client is wired behind `DisclosureGatedLayoutReader`: each page calls `recordDisclosure` before the image bytes leave the phone. Credentials stay out of the repository (`MarshalLayoutOcrEndpoint` / `MarshalLayoutOcrKey`).
 
 The path from a photo to a line:
 
@@ -145,7 +145,7 @@ Washington charity care follows RCW 70.170.060 for dates of service on or after 
 
 The federal screening can return yes for the good faith estimate dollar test when the entered facts meet 45 CFR 149.620, including the $400 gap and the 120-day window. Balance-billing protection stays yes only when the answers support it, and otherwise stays maybe or no. Ground ambulance is reported as outside that protection.
 
-Text extraction of a simple fixture bill is built. The page, box, and token fields are in the archive. A live layout-OCR client is not. A call to one has to go through `recordDisclosure` first, one page at a time.
+Text extraction of a simple fixture bill is built. The page, box, and token fields are in the archive. A live Azure layout-OCR client is available when configured. A call to one has to go through `recordDisclosure` first, one page at a time.
 
 ## Honesty rules
 
