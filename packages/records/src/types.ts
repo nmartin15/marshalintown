@@ -288,6 +288,10 @@ export type Benchmark = {
   year?: number;
   medicareCents?: Cents;
   billedToMedicare?: number;
+  /** Medicare × locality markup — typical local market estimate for Phase 1. */
+  marketCents?: Cents;
+  billedToMarket?: number;
+  markupMultiplier?: number;
   matchQuality: "locality_adjusted" | "national_unadjusted" | "none";
   limitations: string[];
   source?: Citation;

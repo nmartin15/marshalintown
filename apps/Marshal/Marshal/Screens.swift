@@ -66,6 +66,15 @@ struct CaptureScreen: View {
       .frame(maxWidth: .infinity)
       .padding(.top, 12)
 
+      Button("Use sample summary") {
+        Task { await model.useBundledSampleSummary() }
+      }
+      .font(.system(size: 16, weight: .semibold))
+      .foregroundStyle(Color(white: 0.64))
+      .frame(maxWidth: .infinity)
+      .padding(.top, 12)
+      .accessibilityLabel("Use sample summary")
+
       Button("Open your case") {
         Task { await model.openLatestCase() }
       }
@@ -309,6 +318,158 @@ struct ReadingScreen: View {
   }
 }
 
+struct ClassifyBillScreen: View {
+  @ObservedObject var model: AppModel
+  let caseId: String
+  let documentId: String
+  let isSample: Bool
+  let suggested: DocumentKind?
+  let hasChargeLines: Bool
+
+  @State private var selection: DocumentKind
+
+  init(
+    model: AppModel,
+    caseId: String,
+    documentId: String,
+    isSample: Bool,
+    suggested: DocumentKind?,
+    hasChargeLines: Bool
+  ) {
+    self.model = model
+    self.caseId = caseId
+    self.documentId = documentId
+    self.isSample = isSample
+    self.suggested = suggested
+    self.hasChargeLines = hasChargeLines
+    let initial: DocumentKind
+    if suggested == .summaryBill || suggested == .itemizedBill {
+      initial = suggested!
+    } else {
+      initial = .itemizedBill
+    }
+    _selection = State(initialValue: initial)
+  }
+
+  var body: some View {
+    VStack(spacing: 0) {
+      HStack {
+        Button("Back") { model.screen = .capture }
+          .font(.system(size: 16, weight: .bold))
+          .foregroundStyle(MarshalTheme.ink)
+        Spacer()
+        Text("Bill type")
+          .font(.system(size: 18, weight: .bold))
+        Spacer()
+        Color.clear.frame(width: 40)
+      }
+      .padding(.horizontal, 18)
+      .padding(.top, 18)
+      .padding(.bottom, 8)
+
+      ScrollView {
+        VStack(alignment: .leading, spacing: 14) {
+          Text("What kind of bill is this?")
+            .font(.system(size: 32, weight: .bold))
+            .foregroundStyle(MarshalTheme.ink)
+            .accessibilityLabel("What kind of bill is this?")
+
+          Text(
+            suggestedLabel
+              ?? "A summary is a balance page. An itemized bill lists each code and charge. Pick the closest match."
+          )
+          .font(.system(size: 17))
+          .foregroundStyle(MarshalTheme.ink.opacity(0.9))
+
+          kindButton(
+            kind: .summaryBill,
+            title: "Summary statement",
+            detail: "Totals and amount due, without every procedure code."
+          )
+          kindButton(
+            kind: .itemizedBill,
+            title: "Itemized bill",
+            detail: "Line-by-line charges with codes, dates, and amounts."
+          )
+        }
+        .padding(.horizontal, 18)
+        .padding(.bottom, 140)
+      }
+
+      Button {
+        Task {
+          await model.confirmDocumentKind(
+            caseId: caseId,
+            documentId: documentId,
+            kind: selection,
+            isSample: isSample,
+            hasChargeLines: hasChargeLines
+          )
+        }
+      } label: {
+        Text(model.isBusy ? "Saving…" : "Continue")
+          .font(.system(size: 17, weight: .bold))
+          .foregroundStyle(MarshalTheme.white)
+          .frame(maxWidth: .infinity)
+          .padding(.vertical, 16)
+          .background(MarshalTheme.ink, in: Capsule())
+      }
+      .disabled(model.isBusy)
+      .padding(.horizontal, 18)
+      .padding(.bottom, 18)
+      .accessibilityLabel("Continue")
+    }
+    .background(MarshalTheme.paper.ignoresSafeArea())
+  }
+
+  private var suggestedLabel: String? {
+    switch suggested {
+    case .summaryBill:
+      return "From the page text, this looks like a summary. Confirm or change that below."
+    case .itemizedBill:
+      return "From the page text, this looks itemized. Confirm or change that below."
+    default:
+      return nil
+    }
+  }
+
+  private func kindButton(kind: DocumentKind, title: String, detail: String) -> some View {
+    let selected = selection == kind
+    return Button {
+      selection = kind
+    } label: {
+      VStack(alignment: .leading, spacing: 6) {
+        HStack {
+          Text(title)
+            .font(.system(size: 18, weight: .bold))
+            .foregroundStyle(MarshalTheme.ink)
+          Spacer()
+          if selected {
+            Text("Selected")
+              .font(.system(size: 12, weight: .bold))
+              .foregroundStyle(MarshalTheme.good)
+          }
+        }
+        Text(detail)
+          .font(.system(size: 15))
+          .foregroundStyle(Color(white: 0.25))
+          .multilineTextAlignment(.leading)
+      }
+      .padding(16)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .background(
+        selected ? MarshalTheme.quietWash : MarshalTheme.white,
+        in: RoundedRectangle(cornerRadius: 18, style: .continuous)
+      )
+      .overlay(
+        RoundedRectangle(cornerRadius: 18, style: .continuous)
+          .stroke(selected ? MarshalTheme.ink : Color(white: 0.82), lineWidth: selected ? 2 : 1)
+      )
+    }
+    .accessibilityLabel(title)
+  }
+}
+
 struct ReviewScreen: View {
   @ObservedObject var model: AppModel
   let caseId: String
@@ -317,6 +478,7 @@ struct ReviewScreen: View {
   @State private var editing: ResolvedLine?
   @State private var amountText = ""
   @State private var codeText = ""
+  @State private var zipText = ""
 
   var body: some View {
     Group {
@@ -333,6 +495,9 @@ struct ReviewScreen: View {
     .task(id: "\(caseId)-\(model.resultsToken)") {
       guard let library = model.resultsLibrary else { return }
       view = try? await library.project(caseId: caseId)
+      if zipText.isEmpty, let zip = view?.episode.zip {
+        zipText = zip
+      }
     }
     .sheet(item: $editing) { line in
       NavigationStack {
@@ -405,6 +570,21 @@ struct ReviewScreen: View {
           .font(.system(size: 17))
           .foregroundStyle(MarshalTheme.ink.opacity(0.9))
 
+          VStack(alignment: .leading, spacing: 6) {
+            Text("ZIP for local prices")
+              .font(.system(size: 13, weight: .bold))
+              .foregroundStyle(MarshalTheme.muted)
+            TextField("98101", text: $zipText)
+              .keyboardType(.numberPad)
+              .font(.system(size: 20, weight: .semibold))
+              .padding(.horizontal, 14)
+              .padding(.vertical, 12)
+              .background(MarshalTheme.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            Text("Local price checks need a ZIP. Use the hospital ZIP from the bill when you can.")
+              .font(.system(size: 14))
+              .foregroundStyle(MarshalTheme.muted)
+          }
+
           ForEach(view.lines, id: \.id) { line in
             let shaky = line.confidence == .low
               || line.reads?.contains(where: { $0.confidence == .low }) == true
@@ -468,7 +648,7 @@ struct ReviewScreen: View {
       }
 
       Button {
-        Task { await model.finishReview(caseId: caseId, isSample: isSample) }
+        Task { await model.finishReview(caseId: caseId, isSample: isSample, zip: zipText) }
       } label: {
         Text(model.isBusy ? "Checking…" : "Continue")
           .font(.system(size: 17, weight: .bold))
@@ -640,6 +820,30 @@ struct ResultsScreen: View {
               .foregroundStyle(MarshalTheme.muted)
           }
 
+          if view.episode.zip == nil || view.episode.zip?.isEmpty == true {
+            Text("Add a ZIP under Add facts (or on the line-check screen) so local price checks can run. Without it, only national figures show.")
+              .font(.system(size: 15))
+              .foregroundStyle(Color(red: 0.54, green: 0.35, blue: 0))
+              .padding(14)
+              .frame(maxWidth: .infinity, alignment: .leading)
+              .background(MarshalTheme.warmWash, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+          }
+
+          let priceRows = run.benchmarks.filter { $0.status == .matched || $0.status == .unmatched }
+          if !priceRows.isEmpty {
+            Text("Price check")
+              .font(.system(size: 20, weight: .bold))
+              .padding(.top, 8)
+            if let zip = view.episode.zip, !zip.isEmpty {
+              Text("ZIP \(zip)")
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(MarshalTheme.muted)
+            }
+            ForEach(priceRows, id: \.lineId) { benchmark in
+              PriceCheckRow(benchmark: benchmark, line: view.lines.first { $0.id == benchmark.lineId })
+            }
+          }
+
           ForEach(run.findings) { finding in
             FindingCard(finding: finding)
           }
@@ -678,8 +882,8 @@ struct ResultsScreen: View {
 
           Text(
             isSample
-              ? "The price comparison uses a sample file, not Medicare. This is educational. It is not legal, medical, or financial advice."
-              : "Numbers came from text on the page, on this phone. The price file is a sample, not Medicare. This is educational. It is not legal, medical, or financial advice."
+              ? "Price checks use a sample file with synthetic local markups, not Medicare or your insurer’s contract. This is educational. It is not legal, medical, or financial advice."
+              : "Numbers came from text on the page, on this phone. Price checks use a sample file with synthetic local markups, not Medicare or your insurer’s contract. This is educational. It is not legal, medical, or financial advice."
           )
             .font(.system(size: 13))
             .foregroundStyle(MarshalTheme.muted)
@@ -1050,6 +1254,7 @@ struct FactsScreen: View {
   @State private var denialReason = ""
   @State private var appealDeadline = ""
   @State private var payerName = ""
+  @State private var zipText = ""
 
   private enum TriState: String, CaseIterable {
     case unknown = "Not sure"
@@ -1091,6 +1296,8 @@ struct FactsScreen: View {
           }
         }
         Section("Visit") {
+          TextField("ZIP for local prices", text: $zipText)
+            .keyboardType(.numberPad)
           Picker("Kind of visit", selection: $careSetting) {
             Text("Not sure").tag(CareSetting.unknown)
             Text("Emergency").tag(CareSetting.emergency)
@@ -1130,7 +1337,8 @@ struct FactsScreen: View {
             initialBillDate: initialBillDate,
             denialReason: denialReason,
             appealDeadline: appealDeadline,
-            payerName: payerName
+            payerName: payerName,
+            zip: zipText
           )
         }
       } label: {
@@ -1154,6 +1362,7 @@ struct FactsScreen: View {
       careSetting = view.episode.careSetting ?? .unknown
       network = view.episode.network ?? .unknown
       payerName = view.episode.payerName ?? ""
+      zipText = view.episode.zip ?? ""
       if let used = latestAssertion(view.assertions, key: "usedInsurance")?.value.boolValue {
         usedInsurance = used ? .yes : .no
       }
@@ -1184,11 +1393,91 @@ struct FindingCard: View {
         .font(.system(size: 16))
         .foregroundStyle(Color(white: 0.16))
         .padding(.top, 2)
+      if !finding.evidence.isEmpty {
+        VStack(alignment: .leading, spacing: 4) {
+          ForEach(Array(finding.evidence.enumerated()), id: \.offset) { _, item in
+            HStack(alignment: .firstTextBaseline) {
+              Text(item.label)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(MarshalTheme.muted)
+              Spacer(minLength: 8)
+              Text(item.value)
+                .font(.system(size: 14, weight: .semibold))
+                .multilineTextAlignment(.trailing)
+            }
+          }
+        }
+        .padding(.top, 6)
+      }
     }
     .padding(16)
     .frame(maxWidth: .infinity, alignment: .leading)
     .background(hot ? MarshalTheme.hotWash : MarshalTheme.warmWash, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
   }
+}
+
+struct PriceCheckRow: View {
+  let benchmark: Benchmark
+  let line: ResolvedLine?
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 6) {
+      HStack {
+        Text(lineTitle)
+          .font(.system(size: 16, weight: .bold))
+        Spacer()
+        Text(qualityLabel)
+          .font(.system(size: 12, weight: .bold))
+          .foregroundStyle(MarshalTheme.muted)
+      }
+      if let billed = line?.billedCents {
+        Text("Billed \(formatCents(billed))")
+          .font(.system(size: 15))
+      }
+      if let medicare = benchmark.medicareCents {
+        Text("Loaded benchmark \(formatCents(medicare))")
+          .font(.system(size: 15))
+          .foregroundStyle(Color(white: 0.2))
+      }
+      if let market = benchmark.marketCents, let markup = benchmark.markupMultiplier, markup != 1 {
+        Text("Typical local estimate \(formatCents(market)) (×\(formatMarkup(markup)))")
+          .font(.system(size: 15, weight: .semibold))
+      }
+      if let ratio = benchmark.billedToMarket {
+        Text("\(ratio)× the typical local estimate")
+          .font(.system(size: 14, weight: .semibold))
+          .foregroundStyle(ratio >= 3 ? MarshalTheme.hot : MarshalTheme.muted)
+      }
+      if benchmark.status == .unmatched, let note = benchmark.limitations.first {
+        Text(note)
+          .font(.system(size: 13))
+          .foregroundStyle(MarshalTheme.muted)
+      }
+    }
+    .padding(14)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(MarshalTheme.white, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+  }
+
+  private var lineTitle: String {
+    let number = line.map { "Line \($0.lineNumber)" } ?? "Line"
+    let code = line?.code?.value ?? "no code"
+    return "\(number) · \(code)"
+  }
+
+  private var qualityLabel: String {
+    switch benchmark.matchQuality {
+    case .localityAdjusted: return "Local"
+    case .nationalUnadjusted: return "National"
+    case .none: return "No match"
+    }
+  }
+}
+
+private func formatMarkup(_ value: Double) -> String {
+  if value == value.rounded() { return String(Int(value)) }
+  let text = String(format: "%.1f", value)
+  return text.hasSuffix(".0") ? String(text.dropLast(2)) : text
 }
 
 struct ProtectionCard: View {

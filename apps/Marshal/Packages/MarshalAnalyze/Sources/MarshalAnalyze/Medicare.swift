@@ -1,7 +1,7 @@
 import MarshalRecords
 
 public let cmsPublisher = "Centers for Medicare & Medicaid Services"
-public let wideGapRatio = 6.0
+public let wideGapRatio = 3.0
 
 public enum FeeSetting: String, Sendable {
   case nonFacility = "non_facility"
@@ -28,18 +28,28 @@ public struct FeeSchedule: Sendable {
   public var id: String
   public var citation: Citation
   public var zipToLocality: [String: String]
+  public var localityMarkups: [String: Double]
   public var rows: [FeeRow]
 
-  public init(id: String, citation: Citation, zipToLocality: [String: String], rows: [FeeRow]) {
+  public init(
+    id: String,
+    citation: Citation,
+    zipToLocality: [String: String],
+    localityMarkups: [String: Double],
+    rows: [FeeRow]
+  ) {
     self.id = id
     self.citation = citation
     self.zipToLocality = zipToLocality
+    self.localityMarkups = localityMarkups
     self.rows = rows
   }
 }
 
 public struct RateMatch: Sendable {
   public var amountCents: Int
+  public var marketCents: Int
+  public var markupMultiplier: Double
   public var locality: String
   public var year: Int
   public var matchQuality: Benchmark.MatchQuality
@@ -57,7 +67,8 @@ public func lookupRate(
   if let locality, let setting,
      let row = findRow(schedule, code: code, year: year, locality: locality, setting: setting)
   {
-    return RateMatch(
+    return withMarkup(
+      schedule,
       amountCents: row.amountCents,
       locality: locality,
       year: year,
@@ -76,7 +87,8 @@ public func lookupRate(
   if zip == nil {
     limitations.append("No ZIP was entered, so the local rate was not used.")
   }
-  return RateMatch(
+  return withMarkup(
+    schedule,
     amountCents: national.amountCents,
     locality: "national",
     year: year,
@@ -100,7 +112,8 @@ public struct MedicareAnalyzer: Analyzer {
     let year = yearFrom(input.episode.serviceStart)
     var benchmarks: [Benchmark] = []
     var findings: [Finding] = []
-    let rateName = schedule.citation.publisher == cmsPublisher ? "Medicare" : "the loaded benchmark"
+    let isCms = schedule.citation.publisher == cmsPublisher
+    let rateName = isCms ? "Medicare" : "the loaded benchmark"
 
     for line in input.lines {
       guard let code = line.code else {
@@ -176,7 +189,8 @@ public struct MedicareAnalyzer: Analyzer {
         )
         continue
       }
-      let ratio = (Double(billed) / Double(match.amountCents) * 100).rounded() / 100
+      let billedToMedicare = (Double(billed) / Double(match.amountCents) * 100).rounded() / 100
+      let billedToMarket = (Double(billed) / Double(match.marketCents) * 100).rounded() / 100
       benchmarks.append(
         Benchmark(
           lineId: line.id,
@@ -185,28 +199,33 @@ public struct MedicareAnalyzer: Analyzer {
           locality: match.locality,
           year: year,
           medicareCents: match.amountCents,
-          billedToMedicare: ratio,
+          billedToMedicare: billedToMedicare,
+          marketCents: match.marketCents,
+          billedToMarket: billedToMarket,
+          markupMultiplier: match.markupMultiplier,
           matchQuality: match.matchQuality,
           limitations: match.limitations,
           source: schedule.citation
         )
       )
-      if match.matchQuality == .localityAdjusted && ratio >= wideGapRatio {
+      if match.matchQuality == .localityAdjusted && billedToMarket >= wideGapRatio {
         findings.append(
           Finding(
             id: "wide-gap-\(line.id)",
             severity: .review,
             category: "above_medicare_baseline",
             lineIds: [line.id],
-            title: "This charge is \(ratio) times \(rateName).",
+            title: "This charge is \(billedToMarket) times the typical local estimate.",
             explanation:
-              "The bill asks for \(formatCents(billed)). \(sentenceCase(rateName)) lists \(formatCents(match.amountCents)) for code \(code.value) in your area. Hospital list prices are often far above a public rate. This gap is not, by itself, proof of a billing error. Ask the provider for the contracted rate or the discount.",
+              "The bill asks for \(formatCents(billed)). \(sentenceCase(rateName)) lists \(formatCents(match.amountCents)) for code \(code.value) in your area. A synthetic local markup of \(formatMarkup(match.markupMultiplier))× puts a typical estimate at \(formatCents(match.marketCents)). Hospital list prices are often far above a public rate. This gap is not, by itself, proof of a billing error. Ask the provider for the contracted rate or the discount.",
             confidence: .medium,
-            confidenceReason:
-              "The code, year, ZIP, and care setting matched a row in the loaded file. The file may not be your insurer's contract.",
+            confidenceReason: isCms
+              ? "The code, year, ZIP, and care setting matched a row in the loaded file. The file may not be your insurer's contract."
+              : "The code, year, ZIP, and care setting matched a row in the loaded file. The markup is a Phase 1 fixture, not your insurer's contract.",
             evidence: [
               Evidence(label: "Billed", value: formatCents(billed)),
-              Evidence(label: "Benchmark", value: formatCents(match.amountCents)),
+              Evidence(label: isCms ? "Medicare" : "Benchmark", value: formatCents(match.amountCents)),
+              Evidence(label: "Typical local estimate", value: formatCents(match.marketCents)),
               Evidence(label: "File", value: "\(schedule.citation.title) \(schedule.citation.version)"),
             ],
             supportsActions: [.disputeProviderBill],
@@ -217,6 +236,46 @@ public struct MedicareAnalyzer: Analyzer {
     }
     return AnalyzerOutput(findings: findings, benchmarks: benchmarks)
   }
+}
+
+private func withMarkup(
+  _ schedule: FeeSchedule,
+  amountCents: Int,
+  locality: String,
+  year: Int,
+  matchQuality: Benchmark.MatchQuality,
+  limitations: [String]
+) -> RateMatch {
+  let markupMultiplier = markupFor(schedule, locality: locality)
+  let marketCents = Int((Double(amountCents) * markupMultiplier).rounded())
+  var notes = limitations
+  if markupMultiplier != 1 {
+    let baseLabel = schedule.citation.publisher == cmsPublisher ? "Medicare" : "the loaded benchmark"
+    notes.append(
+      "Typical local estimate is \(baseLabel) × \(formatMarkup(markupMultiplier)) for this locality (synthetic Phase 1 markup)."
+    )
+  }
+  return RateMatch(
+    amountCents: amountCents,
+    marketCents: marketCents,
+    markupMultiplier: markupMultiplier,
+    locality: locality,
+    year: year,
+    matchQuality: matchQuality,
+    limitations: notes
+  )
+}
+
+private func markupFor(_ schedule: FeeSchedule, locality: String) -> Double {
+  if let local = schedule.localityMarkups[locality], local > 0 { return local }
+  if let national = schedule.localityMarkups["national"], national > 0 { return national }
+  return 1
+}
+
+private func formatMarkup(_ value: Double) -> String {
+  if value == value.rounded() { return String(Int(value)) }
+  let text = String(format: "%.1f", value)
+  return text.hasSuffix(".0") ? String(text.dropLast(2)) : text
 }
 
 private func findRow(

@@ -671,6 +671,9 @@ public struct Benchmark: Codable, Sendable, Equatable {
   public var year: Int?
   public var medicareCents: Cents?
   public var billedToMedicare: Double?
+  public var marketCents: Cents?
+  public var billedToMarket: Double?
+  public var markupMultiplier: Double?
   public var matchQuality: MatchQuality
   public var limitations: [String]
   public var source: Citation?
@@ -695,6 +698,9 @@ public struct Benchmark: Codable, Sendable, Equatable {
     year: Int? = nil,
     medicareCents: Cents? = nil,
     billedToMedicare: Double? = nil,
+    marketCents: Cents? = nil,
+    billedToMarket: Double? = nil,
+    markupMultiplier: Double? = nil,
     matchQuality: MatchQuality,
     limitations: [String],
     source: Citation? = nil
@@ -706,6 +712,9 @@ public struct Benchmark: Codable, Sendable, Equatable {
     self.year = year
     self.medicareCents = medicareCents
     self.billedToMedicare = billedToMedicare
+    self.marketCents = marketCents
+    self.billedToMarket = billedToMarket
+    self.markupMultiplier = markupMultiplier
     self.matchQuality = matchQuality
     self.limitations = limitations
     self.source = source

@@ -67,6 +67,28 @@ final class TokenLinesTests: XCTestCase {
     XCTAssertEqual(documentKindHint(from: tokens), .eob)
   }
 
+  func testDocumentKindHintSummaryFromAmountDue() {
+    let tokens = [
+      OcrToken(pageIndex: 1, text: "Patient statement", confidence: 0.9, box: box(x: 0.1, y: 0.05, w: 0.4, h: 0.04)),
+      OcrToken(pageIndex: 1, text: "Amount due", confidence: 0.9, box: box(x: 0.1, y: 0.40, w: 0.25, h: 0.03)),
+      OcrToken(pageIndex: 1, text: "$180.00", confidence: 0.9, box: box(x: 0.7, y: 0.40, w: 0.15, h: 0.03)),
+      OcrToken(pageIndex: 1, text: "Please pay", confidence: 0.9, box: box(x: 0.1, y: 0.50, w: 0.2, h: 0.03)),
+    ]
+    XCTAssertEqual(documentKindHint(from: tokens), .summaryBill)
+  }
+
+  func testDocumentKindHintItemizedFromCodedLines() {
+    let tokens = [
+      OcrToken(pageIndex: 1, text: "Amount due", confidence: 0.9, box: box(x: 0.1, y: 0.80, w: 0.2, h: 0.03)),
+      OcrToken(pageIndex: 1, text: "$180.00", confidence: 0.9, box: box(x: 0.7, y: 0.80, w: 0.15, h: 0.03)),
+    ]
+    let drafts = [
+      LineDraft(lineNumber: 1, code: CodeRef(system: .CPT, value: "99283"), billedCents: 45_000, confidence: .high),
+      LineDraft(lineNumber: 2, code: CodeRef(system: .CPT, value: "71046"), billedCents: 8_000, confidence: .high),
+    ]
+    XCTAssertEqual(documentKindHint(from: tokens, lineDrafts: drafts), .itemizedBill)
+  }
+
   private func box(x: Double, y: Double, w: Double, h: Double) -> NormalizedBox {
     NormalizedBox(pageIndex: 1, x: x, y: y, width: w, height: h)
   }

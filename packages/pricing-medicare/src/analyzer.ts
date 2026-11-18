@@ -11,6 +11,7 @@ export function medicareAnalyzer(schedule: FeeSchedule): Analyzer {
       const benchmarks: Benchmark[] = [];
       const findings: Finding[] = [];
       const rateName = schedule.citation.publisher === CMS_PUBLISHER ? "Medicare" : "the loaded benchmark";
+      const isCms = schedule.citation.publisher === CMS_PUBLISHER;
 
       for (const line of input.lines) {
         if (!line.code) {
@@ -64,7 +65,8 @@ export function medicareAnalyzer(schedule: FeeSchedule): Analyzer {
           });
           continue;
         }
-        const ratio = Math.round((line.billedCents / match.amountCents) * 100) / 100;
+        const billedToMedicare = Math.round((line.billedCents / match.amountCents) * 100) / 100;
+        const billedToMarket = Math.round((line.billedCents / match.marketCents) * 100) / 100;
         benchmarks.push({
           lineId: line.id,
           status: "matched",
@@ -72,24 +74,30 @@ export function medicareAnalyzer(schedule: FeeSchedule): Analyzer {
           locality: match.locality,
           year,
           medicareCents: match.amountCents,
-          billedToMedicare: ratio,
+          billedToMedicare,
+          marketCents: match.marketCents,
+          billedToMarket,
+          markupMultiplier: match.markupMultiplier,
           matchQuality: match.matchQuality,
           limitations: match.limitations,
           source: schedule.citation,
         });
-        if (match.matchQuality === "locality_adjusted" && ratio >= WIDE_GAP_RATIO) {
+        if (match.matchQuality === "locality_adjusted" && billedToMarket >= WIDE_GAP_RATIO) {
           findings.push({
             id: `wide-gap-${line.id}`,
             severity: "review",
             category: "above_medicare_baseline",
             lineIds: [line.id],
-            title: `This charge is ${ratio} times ${rateName}.`,
-            explanation: `The bill asks for ${formatCents(line.billedCents)}. ${sentenceCase(rateName)} lists ${formatCents(match.amountCents)} for code ${line.code.value} in your area. Hospital list prices are often far above a public rate. This gap is not, by itself, proof of a billing error. Ask the provider for the contracted rate or the discount.`,
+            title: `This charge is ${billedToMarket} times the typical local estimate.`,
+            explanation: `The bill asks for ${formatCents(line.billedCents)}. ${sentenceCase(rateName)} lists ${formatCents(match.amountCents)} for code ${line.code.value} in your area. A synthetic local markup of ${formatMarkup(match.markupMultiplier)}× puts a typical estimate at ${formatCents(match.marketCents)}. Hospital list prices are often far above a public rate. This gap is not, by itself, proof of a billing error. Ask the provider for the contracted rate or the discount.`,
             confidence: "medium",
-            confidenceReason: "The code, year, ZIP, and care setting matched a row in the loaded file. The file may not be your insurer's contract.",
+            confidenceReason: isCms
+              ? "The code, year, ZIP, and care setting matched a row in the loaded file. The file may not be your insurer's contract."
+              : "The code, year, ZIP, and care setting matched a row in the loaded file. The markup is a Phase 1 fixture, not your insurer's contract.",
             evidence: [
               { label: "Billed", value: formatCents(line.billedCents) },
-              { label: "Benchmark", value: formatCents(match.amountCents) },
+              { label: isCms ? "Medicare" : "Benchmark", value: formatCents(match.amountCents) },
+              { label: "Typical local estimate", value: formatCents(match.marketCents) },
               { label: "File", value: `${schedule.citation.title} ${schedule.citation.version}` },
             ],
             supportsActions: ["dispute_provider_bill"],
@@ -110,6 +118,10 @@ function settingFromFacility(kind: string | undefined): FeeSetting | undefined {
 
 function sentenceCase(value: string): string {
   return value.charAt(0).toUpperCase() + value.slice(1);
+}
+
+function formatMarkup(value: number): string {
+  return Number.isInteger(value) ? String(value) : value.toFixed(1).replace(/\.0$/, "");
 }
 
 function yearFrom(serviceStart: string | undefined): number | undefined {

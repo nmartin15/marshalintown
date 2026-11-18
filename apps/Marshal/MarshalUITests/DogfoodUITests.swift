@@ -20,6 +20,7 @@ final class DogfoodUITests: XCTestCase {
       readPhone.tap()
     }
 
+    confirmBillKindIfNeeded(app)
     let continueButton = app.buttons["Continue"]
     XCTAssertTrue(
       continueButton.waitForExistence(timeout: 90),
@@ -44,6 +45,7 @@ final class DogfoodUITests: XCTestCase {
       readEobPhone.tap()
     }
 
+    confirmBillKindIfNeeded(app)
     let continueEob = app.buttons["Continue"]
     if continueEob.waitForExistence(timeout: 90) {
       continueEob.tap()
@@ -103,5 +105,15 @@ final class DogfoodUITests: XCTestCase {
     }
     XCTAssertTrue(app.buttons["See a sample"].waitForExistence(timeout: 8))
     XCTAssertTrue(app.buttons["Use sample photos"].exists)
+    XCTAssertTrue(app.buttons["Use sample summary"].exists)
+  }
+}
+
+private func confirmBillKindIfNeeded(_ app: XCUIApplication) {
+  if app.staticTexts["What kind of bill is this?"].waitForExistence(timeout: 90) {
+    if app.buttons["Itemized bill"].exists {
+      app.buttons["Itemized bill"].tap()
+    }
+    app.buttons["Continue"].tap()
   }
 }

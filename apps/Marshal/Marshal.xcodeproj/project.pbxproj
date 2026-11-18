@@ -9,11 +9,13 @@
 /* Begin PBXBuildFile section */
 		0390EE2A923CC7DF2BDBDF55 /* README.md in Resources */ = {isa = PBXBuildFile; fileRef = 8C74014B737255C8FF6B4436 /* README.md */; };
 		07CB92646348F2DFF252066A /* MarshalApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97634BA70D0FC56694813C65 /* MarshalApp.swift */; };
+		1F683AB9C576505D2039FB7D /* fake-summary-bill.png in Resources */ = {isa = PBXBuildFile; fileRef = DADD4DAC96CB4FE126ABE62D /* fake-summary-bill.png */; };
 		2447567E7E3CE26F2121EE30 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F21933C8A92E6BDB4E12C82F /* Assets.xcassets */; };
 		270A474E62332B0457A9492F /* MarshalAnalyze in Frameworks */ = {isa = PBXBuildFile; productRef = F8AFE27F77BFC17D8C5F47FC /* MarshalAnalyze */; };
 		3F181EBF1814C98C9E9723F3 /* ArchiveSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9ECBC889B41B8B5B21213DFA /* ArchiveSession.swift */; };
 		4371F8E56B96DCACE49D3E7D /* MarshalRecords in Frameworks */ = {isa = PBXBuildFile; productRef = E2DD7ED5FF068351443C96DB /* MarshalRecords */; };
 		49911FCF57CD57523131EE70 /* LayoutOcrConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CA1EE17C1767DA582DF10BF /* LayoutOcrConfig.swift */; };
+		62DD82E54809E3BDA02882CF /* SummaryBillUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80A5323BBCE2517A2411FD17 /* SummaryBillUITests.swift */; };
 		922159852CF56DB889FDBC6C /* Screens.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7AE1CE695C3994E88E7603D /* Screens.swift */; };
 		A29031E13529415DFC50A475 /* MarshalFixtures in Frameworks */ = {isa = PBXBuildFile; productRef = 21FEB7A5AC71A31D13DE7CC8 /* MarshalFixtures */; };
 		A2FE793129055526B607C86E /* DogfoodUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74B29CA64AF7BD481369F01C /* DogfoodUITests.swift */; };
@@ -44,6 +46,7 @@
 		68D5FF47F6C4481E803A33A2 /* MarshalAnalyze */ = {isa = PBXFileReference; lastKnownFileType = folder; name = MarshalAnalyze; path = Packages/MarshalAnalyze; sourceTree = SOURCE_ROOT; };
 		723F5D6B26D48EDE2E08CB07 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		74B29CA64AF7BD481369F01C /* DogfoodUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DogfoodUITests.swift; sourceTree = "<group>"; };
+		80A5323BBCE2517A2411FD17 /* SummaryBillUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SummaryBillUITests.swift; sourceTree = "<group>"; };
 		8AAF01C9B8122C0DD7532719 /* CameraPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraPicker.swift; sourceTree = "<group>"; };
 		8C74014B737255C8FF6B4436 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
 		8CA1EE17C1767DA582DF10BF /* LayoutOcrConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LayoutOcrConfig.swift; sourceTree = "<group>"; };
@@ -53,6 +56,7 @@
 		B4679901F8791297072834B9 /* Marshal.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Marshal.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		C3CB5BE2B4B87B9992C7143C /* MarshalRecords */ = {isa = PBXFileReference; lastKnownFileType = folder; name = MarshalRecords; path = Packages/MarshalRecords; sourceTree = SOURCE_ROOT; };
 		C7AE1CE695C3994E88E7603D /* Screens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Screens.swift; sourceTree = "<group>"; };
+		DADD4DAC96CB4FE126ABE62D /* fake-summary-bill.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "fake-summary-bill.png"; sourceTree = "<group>"; };
 		DB85D050A7BE936745E54D25 /* MarshalFixtures */ = {isa = PBXFileReference; lastKnownFileType = folder; name = MarshalFixtures; path = Packages/MarshalFixtures; sourceTree = SOURCE_ROOT; };
 		E2BFE3C34897B93D52372A25 /* VisionBillReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisionBillReader.swift; sourceTree = "<group>"; };
 		E6552D4F57813CADF23ED86F /* fake-itemized-bill.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "fake-itemized-bill.png"; sourceTree = "<group>"; };
@@ -89,6 +93,7 @@
 			children = (
 				0790A4238F8FDDCB36BA975B /* fake-eob.png */,
 				E6552D4F57813CADF23ED86F /* fake-itemized-bill.png */,
+				DADD4DAC96CB4FE126ABE62D /* fake-summary-bill.png */,
 				8C74014B737255C8FF6B4436 /* README.md */,
 			);
 			path = SampleBills;
@@ -117,6 +122,7 @@
 			children = (
 				74B29CA64AF7BD481369F01C /* DogfoodUITests.swift */,
 				2BD5EDADB97619C7271D359F /* SampleFlowUITests.swift */,
+				80A5323BBCE2517A2411FD17 /* SummaryBillUITests.swift */,
 			);
 			path = MarshalUITests;
 			sourceTree = "<group>";
@@ -197,7 +203,7 @@
 						TestTargetID = 6AC930AC9F34C652AADDA920;
 					};
 					6AC930AC9F34C652AADDA920 = {
-						DevelopmentTeam = "";
+						DevelopmentTeam = 4LG5PUWTB4;
 						ProvisioningStyle = Automatic;
 					};
 				};
@@ -236,6 +242,7 @@
 				0390EE2A923CC7DF2BDBDF55 /* README.md in Resources */,
 				C4E936B47C2730EFBA909626 /* fake-eob.png in Resources */,
 				FA1896D7E1F80453058B5052 /* fake-itemized-bill.png in Resources */,
+				1F683AB9C576505D2039FB7D /* fake-summary-bill.png in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -248,6 +255,7 @@
 			files = (
 				A2FE793129055526B607C86E /* DogfoodUITests.swift in Sources */,
 				B45AA62D39185A6D10903D84 /* SampleFlowUITests.swift in Sources */,
+				62DD82E54809E3BDA02882CF /* SummaryBillUITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -285,7 +293,7 @@
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 2;
-				DEVELOPMENT_TEAM = "";
+				DEVELOPMENT_TEAM = 4LG5PUWTB4;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Marshal;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
@@ -314,7 +322,7 @@
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 2;
-				DEVELOPMENT_TEAM = "";
+				DEVELOPMENT_TEAM = 4LG5PUWTB4;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Marshal;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;

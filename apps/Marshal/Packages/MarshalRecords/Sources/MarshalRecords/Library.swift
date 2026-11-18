@@ -116,6 +116,17 @@ public final class Library: @unchecked Sendable {
     return record
   }
 
+  public func updateDocumentKind(caseId: String, documentId: String, kind: DocumentKind) async throws -> DocumentRecord {
+    guard var document: DocumentRecord = try await StoreJSON.read(store, ArchivePaths.document(caseId, documentId)) else {
+      throw ArchiveError("That document is not in this case.")
+    }
+    document.kind = kind
+    try await StoreJSON.write(store, ArchivePaths.document(caseId, documentId), document)
+    try await touchCase(caseId)
+    try await activity("updateDocumentKind", caseId: caseId, ids: [documentId])
+    return document
+  }
+
   public func addPage(
     caseId: String,
     documentId: String,

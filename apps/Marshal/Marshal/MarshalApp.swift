@@ -127,6 +127,15 @@ struct RootView: View {
       )
     case .reading(_, let layoutOcr):
       ReadingScreen(layoutOcr: layoutOcr)
+    case .classifyBill(let caseId, let documentId, _, let isSample, let suggested, let hasChargeLines):
+      ClassifyBillScreen(
+        model: model,
+        caseId: caseId,
+        documentId: documentId,
+        isSample: isSample,
+        suggested: suggested,
+        hasChargeLines: hasChargeLines
+      )
     case .review(let caseId, _, let isSample):
       ReviewScreen(model: model, caseId: caseId, isSample: isSample)
     case .results(let caseId, _, let isSample):

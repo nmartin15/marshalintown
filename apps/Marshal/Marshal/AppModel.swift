@@ -48,6 +48,14 @@ enum Screen: Equatable {
   case match(caseId: String, libraryToken: UUID, isSample: Bool)
   case saved(BillPages)
   case reading(BillPages, layoutOcr: Bool)
+  case classifyBill(
+    caseId: String,
+    documentId: String,
+    libraryToken: UUID,
+    isSample: Bool,
+    suggested: DocumentKind?,
+    hasChargeLines: Bool
+  )
   case review(caseId: String, libraryToken: UUID, isSample: Bool)
   case results(caseId: String, libraryToken: UUID, isSample: Bool)
   case letter([LetterPage], returnTo: ReturnTarget)
@@ -149,18 +157,41 @@ final class AppModel: ObservableObject {
   }
 
   func useBundledSamplePhotos() async {
+    await openBundledBillPhoto(
+      name: "fake-itemized-bill",
+      kind: .unknown,
+      filename: "fake-itemized-bill.png",
+      missingMessage: "The sample bill photo is missing from this build."
+    )
+  }
+
+  func useBundledSampleSummary() async {
+    await openBundledBillPhoto(
+      name: "fake-summary-bill",
+      kind: .unknown,
+      filename: "fake-summary-bill.png",
+      missingMessage: "The sample summary photo is missing from this build."
+    )
+  }
+
+  private func openBundledBillPhoto(
+    name: String,
+    kind: DocumentKind,
+    filename: String,
+    missingMessage: String
+  ) async {
     errorMessage = nil
     isBusy = true
     defer { isBusy = false }
     do {
-      guard let billData = bundledSampleData(name: "fake-itemized-bill") else {
-        throw ArchiveError("The sample bill photo is missing from this build.")
+      guard let billData = bundledSampleData(name: name) else {
+        throw ArchiveError(missingMessage)
       }
       let previewURL = try session.savePhotoPreview(billData)
       let library = try await session.ensureLibrary()
       let added = try await library.addDocument(
-        kind: .itemizedBill,
-        filename: "fake-itemized-bill.png",
+        kind: kind,
+        filename: filename,
         mime: "image/png",
         bytes: billData,
         episode: Episode(
@@ -180,7 +211,7 @@ final class AppModel: ObservableObject {
           documentId: added.document.id,
           pageCount: 1,
           photoURL: previewURL,
-          isSample: false
+          isSample: true
         )
       )
     } catch {
@@ -407,24 +438,77 @@ final class AppModel: ObservableObject {
         lines: allLines
       )
 
-      if allLines.isEmpty {
-        _ = try await analyzeCase(
-          library: library,
+      resultsLibrary = library
+      resultsToken = UUID()
+      let currentKind = view.documents.first(where: { $0.id == pages.documentId })?.kind ?? .unknown
+      let suggested = documentKindHint(from: allTokens, lineDrafts: allLines)
+      if currentKind == .unknown {
+        screen = .classifyBill(
           caseId: pages.caseId,
-          analyzers: photoAnalyzers()
+          documentId: pages.documentId,
+          libraryToken: resultsToken,
+          isSample: pages.isSample,
+          suggested: suggested,
+          hasChargeLines: !allLines.isEmpty
         )
-        resultsLibrary = library
-        resultsToken = UUID()
-        screen = .results(caseId: pages.caseId, libraryToken: resultsToken, isSample: pages.isSample)
         return
       }
 
-      resultsLibrary = library
-      resultsToken = UUID()
-      screen = .review(caseId: pages.caseId, libraryToken: resultsToken, isSample: pages.isSample)
+      await continueAfterClassify(
+        caseId: pages.caseId,
+        isSample: pages.isSample,
+        hasChargeLines: !allLines.isEmpty
+      )
     } catch {
       errorMessage = error.localizedDescription
       screen = .saved(pages)
+    }
+  }
+
+  func confirmDocumentKind(
+    caseId: String,
+    documentId: String,
+    kind: DocumentKind,
+    isSample: Bool,
+    hasChargeLines: Bool
+  ) async {
+    errorMessage = nil
+    isBusy = true
+    defer { isBusy = false }
+    do {
+      let library: Library
+      if let resultsLibrary {
+        library = resultsLibrary
+      } else {
+        library = try await session.ensureLibrary()
+        resultsLibrary = library
+      }
+      _ = try await library.updateDocumentKind(caseId: caseId, documentId: documentId, kind: kind)
+      resultsToken = UUID()
+      await continueAfterClassify(caseId: caseId, isSample: isSample, hasChargeLines: hasChargeLines)
+    } catch {
+      errorMessage = error.localizedDescription
+    }
+  }
+
+  private func continueAfterClassify(caseId: String, isSample: Bool, hasChargeLines: Bool) async {
+    do {
+      let library: Library
+      if let resultsLibrary {
+        library = resultsLibrary
+      } else {
+        library = try await session.ensureLibrary()
+        resultsLibrary = library
+      }
+      if hasChargeLines {
+        screen = .review(caseId: caseId, libraryToken: resultsToken, isSample: isSample)
+        return
+      }
+      _ = try await analyzeCase(library: library, caseId: caseId, analyzers: photoAnalyzers())
+      resultsToken = UUID()
+      screen = .results(caseId: caseId, libraryToken: resultsToken, isSample: isSample)
+    } catch {
+      errorMessage = error.localizedDescription
     }
   }
 
@@ -514,7 +598,22 @@ final class AppModel: ObservableObject {
     }
   }
 
-  func finishReview(caseId: String, isSample: Bool) async {
+  func finishReview(caseId: String, isSample: Bool, zip: String? = nil) async {
+    if let zip = zip?.trimmingCharacters(in: .whitespacesAndNewlines), !zip.isEmpty {
+      do {
+        let library: Library
+        if let resultsLibrary {
+          library = resultsLibrary
+        } else {
+          library = try await session.ensureLibrary()
+          resultsLibrary = library
+        }
+        _ = try await library.updateEpisode(caseId: caseId, episode: Episode(zip: zip))
+      } catch {
+        errorMessage = error.localizedDescription
+        return
+      }
+    }
     await reanalyze(caseId: caseId, isSample: isSample)
   }
 
@@ -573,7 +672,8 @@ final class AppModel: ObservableObject {
     initialBillDate: String,
     denialReason: String,
     appealDeadline: String,
-    payerName: String
+    payerName: String,
+    zip: String
   ) async {
     errorMessage = nil
     isBusy = true
@@ -594,6 +694,7 @@ final class AppModel: ObservableObject {
 
       let episode = Episode(
         payerName: payerName.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty,
+        zip: zip.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty,
         careSetting: careSetting,
         network: network
       )

@@ -20,11 +20,12 @@ Local Swift packages:
 
 Current build:
 
-- Sample bill → check lines → findings → letters
+- Sample bill → check lines (ZIP for local prices) → **Price check** + findings → letters
+- Synthetic fee schedule with ZIP markups for common ED/imaging/lab codes (not Medicare / not insurer rates)
 - Camera pages saved on-device
 - On-device Apple Vision text recognition groups tokens into lines; shaky lines can be confirmed or corrected before analyzers run
 - Later envelopes (itemized, EOB, statement, denial, other) attach to the same case and re-run checks
-- Facts entry for coverage, visit, good faith estimate, and denial details
+- Facts entry for ZIP, coverage, visit, good faith estimate, and denial details
 - Next-step cards for itemized / charity / dispute / GFE / surprise-bill / appeal (says when a letter is not ready)
 - Bill↔EOB line matching when an explanation of benefits is on the case
 - Export / import the local archive as JSON (optional passphrase)

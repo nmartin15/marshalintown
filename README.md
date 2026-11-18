@@ -14,11 +14,16 @@ Open [`apps/Marshal/Marshal.xcodeproj`](apps/Marshal) in Xcode 16+, pick an iPho
 
 ### 2. Fastest path — sample bill
 
-First launch may ask for state / household / coverage; tap **Skip for now** if you want. On the home screen, tap **See a sample** → **Continue** → **See the letters**. That exercises findings, next steps, and drafts without the camera. **Back** opens a thin case home (documents + jump to findings).
+First launch may ask for state / household / coverage; tap **Skip for now** if you want. On the home screen, tap **See a sample** → confirm ZIP `98101` on the line-check screen → **Continue** → **See the letters**.
+
+On results, look for **Price check** (loaded benchmark + typical local estimate with a synthetic ZIP markup) and a wide-gap note on the CT line (`70450`). That exercises findings, next steps, and drafts without the camera. **Back** opens a thin case home (documents + jump to findings).
 
 ### 3. Bundled fake photos (Vision path, no inventing)
 
-Repo copies live under [`docs/sample-bills/`](docs/sample-bills) and ship in the app as [`apps/Marshal/Marshal/SampleBills/`](apps/Marshal/Marshal/SampleBills). On the home screen, tap **Use sample photos** → **That's the whole bill** / **Read on this phone** → check lines → continue. Optional: **Add a later envelope** → **Use sample EOB photo** (or photograph `fake-eob.png`) → **Match EOB lines**.
+Repo copies live under [`docs/sample-bills/`](docs/sample-bills) and ship in the app as [`apps/Marshal/Marshal/SampleBills/`](apps/Marshal/Marshal/SampleBills).
+
+- **Use sample photos** → read → confirm **Itemized bill** if asked → check lines → continue. Optional: **Add a later envelope** → **Use sample EOB photo** → **Match EOB lines**.
+- **Use sample summary** → read → confirm **Summary statement** → expect *“This is a summary bill.”* and an **Ask for an itemized bill** letter.
 
 ### 4. Fake bill recipe (camera / invent your own)
 
@@ -46,8 +51,8 @@ In the app:
 
 1. **Take photo** (or add from the photo library on the simulator).
 2. **Use this photo** → add a second page if you want a stack → **That's the whole bill** / **Read on this phone**.
-3. Confirm or fix any shaky lines → **Continue**.
-4. Open **See the letters**, try **Add facts**, and optionally **Export archive**.
+3. Confirm or fix any shaky lines, enter the bill’s **ZIP** (needed for local prices) → **Continue**.
+4. On results, check **Price check** for matched codes. Open **See the letters**, try **Add facts** (ZIP lives there too), and optionally **Export archive**.
 
 **Optional fake EOB** (same case): invent a second page titled “Explanation of Benefits” / “This is not a bill” with the same codes and different amounts. From results, **Add a later envelope** → Explanation of benefits → photograph it → then **Match EOB lines**.
 

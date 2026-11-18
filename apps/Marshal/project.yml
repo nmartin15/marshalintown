@@ -43,7 +43,7 @@ targets:
         INFOPLIST_KEY_NSPhotoLibraryUsageDescription: Marshal can open a bill photo you already saved on this phone.
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
         CODE_SIGN_STYLE: Automatic
-        DEVELOPMENT_TEAM: ""
+        DEVELOPMENT_TEAM: 4LG5PUWTB4
         SWIFT_STRICT_CONCURRENCY: complete
   MarshalUITests:
     type: bundle.ui-testing

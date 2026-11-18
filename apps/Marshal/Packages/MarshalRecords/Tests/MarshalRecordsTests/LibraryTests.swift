@@ -38,6 +38,31 @@ final class LibraryTests: XCTestCase {
     XCTAssertEqual(formatCents(301_000), "$3,010.00")
   }
 
+  func testUpdateDocumentKind() async throws {
+    let library = try await Library.create(store: MemoryStore())
+    let added = try await library.addDocument(
+      kind: .unknown,
+      filename: "bill.jpg",
+      mime: "image/jpeg",
+      bytes: Data("hello".utf8)
+    )
+    _ = try await library.saveExtraction(
+      caseId: added.caseId,
+      documentId: added.document.id,
+      method: .text,
+      lines: []
+    )
+    let updated = try await library.updateDocumentKind(
+      caseId: added.caseId,
+      documentId: added.document.id,
+      kind: .summaryBill
+    )
+    XCTAssertEqual(updated.kind, .summaryBill)
+    let view = try await library.project(caseId: added.caseId)
+    XCTAssertEqual(view.documents.first?.kind, .summaryBill)
+    XCTAssertEqual(view.status, .needsItemizedBill)
+  }
+
   func testRecordDisclosure() async throws {
     let library = try await Library.create(store: MemoryStore())
     let added = try await library.addDocument(

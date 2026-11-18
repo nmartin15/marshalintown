@@ -120,8 +120,8 @@ public func episodeHintsFromTokens(_ tokens: [OcrToken]) -> Episode {
   return episode
 }
 
-/// Guess document kind from printed labels when the patient did not pick one.
-public func documentKindHint(from tokens: [OcrToken]) -> DocumentKind? {
+/// Guess document kind from printed labels (and optional charge lines) when the patient did not pick one.
+public func documentKindHint(from tokens: [OcrToken], lineDrafts: [LineDraft] = []) -> DocumentKind? {
   let lower = tokens.map(\.text).joined(separator: " ").lowercased()
   if lower.contains("explanation of benefits") || lower.contains("this is not a bill") {
     return .eob
@@ -132,10 +132,20 @@ public func documentKindHint(from tokens: [OcrToken]) -> DocumentKind? {
   if lower.contains("denied") || lower.contains("denial") {
     return .denial
   }
-  if lower.contains("itemized") || (lower.contains("cpt") && lower.contains("charge")) {
+
+  let codedLines = lineDrafts.filter { $0.code != nil }.count
+  if codedLines >= 2 || lower.contains("itemized") || (lower.contains("cpt") && lower.contains("charge")) {
     return .itemizedBill
   }
-  if lower.contains("amount due") || lower.contains("please pay") {
+  if codedLines == 1, !(lower.contains("amount due") || lower.contains("please pay") || lower.contains("balance due")) {
+    return .itemizedBill
+  }
+  if lower.contains("amount due") || lower.contains("please pay") || lower.contains("balance due")
+    || lower.contains("account summary") || lower.contains("patient statement")
+  {
+    return .summaryBill
+  }
+  if codedLines == 0, lower.contains("total charges") || lower.contains("amount you owe") {
     return .summaryBill
   }
   return nil

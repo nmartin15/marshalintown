@@ -72,5 +72,14 @@ function benchmarkSentence(benchmark: Benchmark): string {
   }
   const who = benchmark.source?.publisher === CMS ? "Medicare" : "The loaded benchmark";
   const where = benchmark.matchQuality === "locality_adjusted" ? "for your area" : "as a national figure";
-  return `${who} lists ${formatCents(benchmark.medicareCents)} ${where}. Source: ${benchmark.source?.title ?? "unknown"}, ${benchmark.source?.version ?? "unknown"}.`;
+  const baseline = `${who} lists ${formatCents(benchmark.medicareCents)} ${where}`;
+  const market =
+    benchmark.marketCents !== undefined && benchmark.markupMultiplier !== undefined && benchmark.markupMultiplier !== 1
+      ? ` Typical local estimate (×${formatMarkup(benchmark.markupMultiplier)}) is ${formatCents(benchmark.marketCents)}.`
+      : "";
+  return `${baseline}.${market} Source: ${benchmark.source?.title ?? "unknown"}, ${benchmark.source?.version ?? "unknown"}.`;
+}
+
+function formatMarkup(value: number): string {
+  return Number.isInteger(value) ? String(value) : value.toFixed(1).replace(/\.0$/, "");
 }
