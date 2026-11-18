@@ -2,6 +2,8 @@
 
 Native SwiftUI shell for Marshal. This is the product phone app.
 
+**Who should use which install path?** See the root README: [Get Marshal on your iPhone](../../README.md#get-marshal-on-your-iphone) (everyone else / TestFlight, technical users / Xcode, developers / contributors).
+
 Open `Marshal.xcodeproj` in Xcode 16+, pick an iPhone simulator or device, and run.
 
 **Try it without a real bill:** tap **See a sample**, or photograph a made-up statement. Full fake-bill recipe and privacy notes are in the root [`README.md`](../../README.md#try-it).
@@ -68,11 +70,19 @@ Other vendors (Textract, Document AI) are not wired; new clients must implement 
 
 ### TestFlight archive
 
-1. Set your Apple team id in `project.yml` (`DEVELOPMENT_TEAM`) or Xcode Signing.
-2. `xcodegen generate` if you changed `project.yml`.
-3. In Xcode: Product → Archive, then Distribute App → App Store Connect, or:
+This is how maintainers ship a build for **everyone else** (patients who will not open Xcode). Testers install via Apple’s TestFlight app. Do not commit certificates, API keys, or provisioning profiles.
+
+1. Enroll in the [Apple Developer Program](https://developer.apple.com/programs/) and create an App Store Connect app record for Marshal.
+2. Set your Apple team id in `project.yml` (`DEVELOPMENT_TEAM`) or Xcode Signing (local only if you prefer not to commit a personal team id).
+3. `xcodegen generate` if you changed `project.yml`.
+4. In Xcode: Product → Archive, then Distribute App → App Store Connect → TestFlight, or:
 
 ```bash
 xcodebuild -project Marshal.xcodeproj -scheme Marshal -destination 'generic/platform=iOS' -archivePath build/Marshal.xcarchive archive
 xcodebuild -exportArchive -archivePath build/Marshal.xcarchive -exportPath build/export -exportOptionsPlist ExportOptions-TestFlight.plist
 ```
+
+5. In App Store Connect → TestFlight, add internal and/or external testers (external builds may need a short Beta App Review).
+6. Copy the public TestFlight link into the root README section **Get Marshal on your iPhone → Everyone else** so non-developers have a one-tap install path.
+
+Until that link is published, non-developers cannot install from GitHub alone.

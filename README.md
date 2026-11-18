@@ -4,28 +4,88 @@ Marshal helps a patient read a medical bill, compare it with a public benchmark,
 
 The software is licensed under the GNU Affero General Public License, version 3. See `LICENSE` and `ARCHITECTURE.md`.
 
+## Get Marshal on your iPhone
+
+Open source does **not** mean there is an App Store “Download” button yet. Pick the path that matches who you are.
+
+### Everyone else (patients, friends, non-developers)
+
+**Today:** Marshal is not on the public App Store. The easy install path is **TestFlight** (Apple’s official beta installer), once a maintainer publishes a build and shares a link.
+
+When a TestFlight link is available:
+
+1. On your iPhone, install **TestFlight** from the App Store (free, made by Apple).
+2. Open the Marshal TestFlight invite link from the maintainer (or from this README when one is published).
+3. Tap **Accept** → **Install**.
+4. Open **Marshal** like any other app. Your bills stay on the phone; there is no Marshal account.
+
+**If there is no TestFlight link here yet:** you cannot install Marshal from GitHub alone without a Mac. Ask a maintainer for a TestFlight invite, or use the developer path below if you have a Mac.
+
+We will put the public TestFlight link in this section when the first external build ships. Until then, treat this as “source is public; phone install is invite-only.”
+
+### Technical users (comfortable with a Mac, not shipping the app)
+
+You can run Marshal on a **simulator** or on **your own iPhone** without waiting for TestFlight.
+
+1. Install [Xcode 16+](https://developer.apple.com/xcode/) from the Mac App Store.
+2. Clone this repo and open [`apps/Marshal/Marshal.xcodeproj`](apps/Marshal/Marshal.xcodeproj).
+3. In Xcode, choose a simulator **or** your iPhone (plug it in; trust the computer).
+4. Select the **Marshal** scheme → press **Run** (▶).
+5. On a physical phone, you may need to trust the developer certificate: **Settings → General → VPN & Device Management**.
+
+Notes:
+
+- A **free Apple ID** can install to your own phone for a limited period (often about a week); then you re-Run from Xcode.
+- An [Apple Developer Program](https://developer.apple.com/programs/) membership ($99/year) makes device installs and TestFlight much smoother.
+- You do **not** need Azure or any cloud OCR. Default bill reading is on-device Apple Vision.
+- Prefer the **simulator + sample bills** first; use a real bill only on hardware you control.
+
+Detailed iOS notes (signing, optional cloud OCR, archives): [`apps/Marshal/README.md`](apps/Marshal/README.md).
+
+### Developers (contributors and maintainers)
+
+Same as technical users, plus the rest of the monorepo:
+
+```bash
+git clone https://github.com/nmartin15/marshalintown.git
+cd marshalintown
+pnpm install
+pnpm test
+```
+
+iOS app work:
+
+```bash
+cd apps/Marshal
+# if you edited project.yml:
+xcodegen generate
+open Marshal.xcodeproj
+```
+
+- Product UI and Vision path: `apps/Marshal`
+- Archive / analyzers (TypeScript reference + tests): `packages/*`
+- Contributing rules and privacy: [`CONTRIBUTING.md`](CONTRIBUTING.md)
+
+**Maintainers publishing a phone build for “everyone else”:** use TestFlight (Archive → App Store Connect), not sideloading tools. Steps live in [`apps/Marshal/README.md`](apps/Marshal/README.md#testflight-archive). When a public invite exists, paste the link under **Everyone else** above.
+
 ## Try it
 
-You do **not** need a real medical bill. Use the built-in sample, or photograph a fake bill you invent in two minutes.
+You do **not** need a real medical bill. Use the built-in sample, or photograph a fake bill you invent in two minutes. First get the app running using [Get Marshal on your iPhone](#get-marshal-on-your-iphone).
 
-### 1. Run the iOS app
-
-Open [`apps/Marshal/Marshal.xcodeproj`](apps/Marshal) in Xcode 16+, pick an iPhone simulator or device, press Run.
-
-### 2. Fastest path — sample bill
+### 1. Fastest path — sample bill
 
 First launch may ask for state / household / coverage; tap **Skip for now** if you want. On the home screen, tap **See a sample** → confirm ZIP `98101` on the line-check screen → **Continue** → **See the letters**.
 
 On results, look for **Price check** (loaded benchmark + typical local estimate with a synthetic ZIP markup) and a wide-gap note on the CT line (`70450`). That exercises findings, next steps, and drafts without the camera. **Back** opens a thin case home (documents + jump to findings).
 
-### 3. Bundled fake photos (Vision path, no inventing)
+### 2. Bundled fake photos (Vision path, no inventing)
 
 Repo copies live under [`docs/sample-bills/`](docs/sample-bills) and ship in the app as [`apps/Marshal/Marshal/SampleBills/`](apps/Marshal/Marshal/SampleBills).
 
 - **Use sample photos** → read → confirm **Itemized bill** if asked → check lines → continue. Optional: **Add a later envelope** → **Use sample EOB photo** → **Match EOB lines**.
 - **Use sample summary** → read → confirm **Summary statement** → expect *“This is a summary bill.”* and an **Ask for an itemized bill** letter.
 
-### 4. Fake bill recipe (camera / invent your own)
+### 3. Fake bill recipe (camera / invent your own)
 
 Make a pretend hospital statement. Notes, Pages, Google Docs, or a text file is enough. Use invented names only.
 
@@ -58,7 +118,7 @@ In the app:
 
 Tips that help Vision: high contrast, one page per photo, codes and money in clear columns, dollars with cents (`450.00`).
 
-### 5. If you ever use a real bill
+### 4. If you ever use a real bill
 
 Only on your own phone. Do not commit photos, exports, or account numbers. Do not paste real bills into GitHub issues or PRs. Leave optional cloud layout OCR off unless you accept that those pages leave the device (each send is logged as a disclosure).
 
